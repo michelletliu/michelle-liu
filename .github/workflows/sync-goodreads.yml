@@ -5,6 +5,9 @@ on:
     # Daily at 13:00 UTC (~6am PT)
     - cron: "0 13 * * *"
   workflow_dispatch: {}
+  push:
+    paths:
+      - scripts/goodreads-library.csv
 
 concurrency:
   group: sync-goodreads

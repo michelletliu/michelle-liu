@@ -26,9 +26,11 @@ const { createClient } = require('@sanity/client');
 
 const USER_ID = process.env.GOODREADS_USER_ID || '126741914';
 const SHELF = process.env.GOODREADS_SHELF || 'read';
-// Goodreads list_rss returns at most PAGE_SIZE items per request; paginate with &page=.
 const PAGE_SIZE = 100;
 const FEED_BASE = `https://www.goodreads.com/review/list_rss/${USER_ID}?shelf=${SHELF}`;
+// Goodreads removed their RSS feeds. Export your library from
+// https://www.goodreads.com/review/import and save it here as a fallback.
+const CSV_PATH = path.join(__dirname, 'goodreads-library.csv');
 
 function feedUrl(page) {
   return `${FEED_BASE}&page=${page}`;
@@ -325,6 +327,72 @@ function countFeedItems(xml) {
   return matches ? matches.length : 0;
 }
 
+function parseCSVLine(line) {
+  const fields = [];
+  let current = '';
+  let inQuotes = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (ch === '"') {
+      if (inQuotes && line[i + 1] === '"') { current += '"'; i++; }
+      else inQuotes = !inQuotes;
+    } else if (ch === ',' && !inQuotes) {
+      fields.push(current); current = '';
+    } else {
+      current += ch;
+    }
+  }
+  fields.push(current);
+  return fields;
+}
+
+function parseCSVDate(dateStr) {
+  if (!dateStr || !dateStr.trim()) return null;
+  // Goodreads export format: "YYYY/MM/DD"
+  const m = dateStr.trim().match(/^(\d{4})\/(\d{2})\/(\d{2})$/);
+  if (!m) return null;
+  return { iso: `${m[1]}-${m[2]}-${m[3]}`, year: m[1] };
+}
+
+function parseBooksFromCSV(csvText) {
+  const lines = csvText.split('\n');
+  if (lines.length < 2) return [];
+  const headers = parseCSVLine(lines[0]).map((h) => h.trim());
+
+  const items = [];
+  for (let i = 1; i < lines.length; i++) {
+    if (!lines[i].trim()) continue;
+    const fields = parseCSVLine(lines[i]);
+    const row = {};
+    headers.forEach((h, idx) => { row[h] = (fields[idx] || '').trim(); });
+
+    if (row['Exclusive Shelf'] !== 'read') continue;
+
+    const rating = parseInt(row['My Rating'] || '0', 10) || 0;
+    const readDate = parseCSVDate(row['Date Read']);
+    if (!readDate) continue;
+
+    const bookId = row['Book Id'];
+    const rawTitle = row['Title'];
+    if (!rawTitle) continue;
+
+    items.push({
+      bookId,
+      title: cleanTitle(rawTitle),
+      matchKey: matchKey(rawTitle),
+      author: row['Author'],
+      rating,
+      dateRead: readDate.iso,
+      year: readDate.year,
+      review: cleanReview(row['My Review'] || null),
+      goodreadsUrl: bookId ? `https://www.goodreads.com/book/show/${bookId}` : null,
+      cover: null,
+      isFavorite: isFavoriteShelf(row['Bookshelves'] || ''),
+    });
+  }
+  return items;
+}
+
 async function fetchFeedPage(page) {
   const url = feedUrl(page);
   const res = await fetch(url, {
@@ -336,9 +404,7 @@ async function fetchFeedPage(page) {
   return res.text();
 }
 
-// list_rss caps each response at ~100 items. Walk page=1,2,... until a page
-// returns fewer than PAGE_SIZE raw items (or zero), then dedupe by bookId.
-async function fetchAllFeedBooks() {
+async function fetchAllFeedBooksFromRSS() {
   const all = [];
   const seen = new Set();
   let page = 1;
@@ -361,6 +427,32 @@ async function fetchAllFeedBooks() {
   }
 
   return all;
+}
+
+async function fetchAllFeedBooks() {
+  // Prefer a local CSV export — Goodreads discontinued their RSS feeds.
+  if (fs.existsSync(CSV_PATH)) {
+    console.log(`Reading from local CSV: ${CSV_PATH}`);
+    const csv = fs.readFileSync(CSV_PATH, 'utf8');
+    const items = parseBooksFromCSV(csv);
+    console.log(`  Found ${items.length} read books with dates\n`);
+    return items;
+  }
+
+  // Fall back to RSS for anyone whose feed still works.
+  console.log('No local CSV found, trying Goodreads RSS...');
+  try {
+    return await fetchAllFeedBooksFromRSS();
+  } catch (err) {
+    if (err.message && err.message.includes('404')) {
+      console.log('\nGoodreads RSS feeds are no longer available (HTTP 404).');
+      console.log('Export your library as CSV from https://www.goodreads.com/review/import');
+      console.log(`and save it as: ${CSV_PATH}`);
+      console.log('\nNo changes made.');
+      process.exit(0);
+    }
+    throw err;
+  }
 }
 
 async function main() {
