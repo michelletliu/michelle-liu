@@ -1,5 +1,9 @@
 /**
- * Sync books from a Goodreads "read" shelf RSS feed into Sanity shelfItem docs.
+ * Sync books from a Goodreads shelf into Sanity shelfItem docs.
+ *
+ * Primary source: Goodreads RSS feed (list_rss). Falls back to a Goodreads
+ * library CSV export when the feed is unavailable (Goodreads removed public
+ * RSS access in November 2026 — set GOODREADS_CSV_PATH to a committed export).
  *
  * - Creates new book shelfItems that don't exist yet (matched by Goodreads
  *   book id when available, otherwise cleaned title + author disambiguation).
@@ -13,11 +17,13 @@
  * scripts/goodreads-sync-preview.json for review.
  *
  * Env:
- *   SANITY_TOKEN       Sanity Editor token (required to write; dry-run without it)
- *   GOODREADS_USER_ID  Goodreads numeric user id (default 126741914)
- *   GOODREADS_SHELF    Shelf name (default "read")
+ *   SANITY_TOKEN         Sanity Editor token (required to write; dry-run without it)
+ *   GOODREADS_USER_ID    Goodreads numeric user id (default 126741914)
+ *   GOODREADS_SHELF      Shelf name (default "read")
+ *   GOODREADS_CSV_PATH   Path to a Goodreads library export CSV (fallback when RSS is unavailable)
  *
  * Run: SANITY_TOKEN=your_token node scripts/sync-goodreads-rss.js
+ * To update: download a fresh export from goodreads.com/review/import and commit it.
  */
 
 const fs = require('fs');
@@ -325,6 +331,92 @@ function countFeedItems(xml) {
   return matches ? matches.length : 0;
 }
 
+// YYYY/MM/DD (Goodreads CSV export format) -> { iso: "YYYY-MM-DD", year: "YYYY" }
+function parseCsvDate(str) {
+  if (!str) return null;
+  const m = str.match(/^(\d{4})\/(\d{2})\/(\d{2})$/);
+  if (!m) return null;
+  return { iso: `${m[1]}-${m[2]}-${m[3]}`, year: m[1] };
+}
+
+/**
+ * Minimal RFC 4180 CSV parser. Returns an array of rows, each row an array of
+ * field strings. Handles quoted fields with embedded commas, newlines, and
+ * escaped double-quotes ("" inside a quoted field).
+ */
+function parseCsvRows(text) {
+  const rows = [];
+  let i = 0;
+  const n = text.length;
+
+  while (i < n) {
+    const fields = [];
+    while (i < n) {
+      let field = '';
+      if (text[i] === '"') {
+        i++;
+        while (i < n) {
+          if (text[i] === '"') {
+            if (i + 1 < n && text[i + 1] === '"') {
+              field += '"';
+              i += 2;
+            } else {
+              i++;
+              break;
+            }
+          } else {
+            field += text[i++];
+          }
+        }
+      } else {
+        while (i < n && text[i] !== ',' && text[i] !== '\n' && text[i] !== '\r') {
+          field += text[i++];
+        }
+      }
+      fields.push(field);
+      if (i < n && text[i] === ',') { i++; } else { break; }
+    }
+    if (i < n && text[i] === '\r') i++;
+    if (i < n && text[i] === '\n') i++;
+    if (fields.length > 0) rows.push(fields);
+  }
+  return rows;
+}
+
+/**
+ * Parse a Goodreads library CSV export into the same item shape as parseFeed().
+ * Cover URLs are not present in the CSV export (they're set to null).
+ */
+function parseCsvExport(csvText, { requireReadDate = true } = {}) {
+  const rows = parseCsvRows(csvText);
+  if (rows.length < 2) return [];
+  const headers = rows[0];
+  const col = (row, name) => row[headers.indexOf(name)] || '';
+
+  return rows.slice(1).flatMap((row) => {
+    if (col(row, 'Exclusive Shelf') !== 'read') return [];
+    const bookId = col(row, 'Book Id') || null;
+    const rawTitle = col(row, 'Title');
+    if (!rawTitle) return [];
+    const readDate = parseCsvDate(col(row, 'Date Read'));
+    if (requireReadDate && !readDate) return [];
+    const rating = parseInt(col(row, 'My Rating') || '0', 10) || 0;
+    return [{
+      bookId,
+      title: cleanTitle(rawTitle),
+      matchKey: matchKey(rawTitle),
+      author: decodeEntities(col(row, 'Author') || null) || null,
+      rating,
+      dateRead: readDate ? readDate.iso : null,
+      year: readDate ? readDate.year : null,
+      review: cleanReview(col(row, 'My Review') || null),
+      goodreadsUrl: bookId ? `https://www.goodreads.com/book/show/${bookId}` : null,
+      cover: null,
+      isFavorite: isFavoriteShelf(col(row, 'Bookshelves')),
+    }];
+  });
+}
+
 async function fetchFeedPage(page) {
   const url = feedUrl(page);
   const res = await fetch(url, {
@@ -366,8 +458,22 @@ async function fetchAllFeedBooks() {
 async function main() {
   console.log(`Goodreads sync - feed: ${FEED_BASE} (paginated)\n`);
 
-  const feedBooks = await fetchAllFeedBooks();
-  console.log(`Parsed ${feedBooks.length} books from the "${SHELF}" shelf\n`);
+  let feedBooks;
+  try {
+    feedBooks = await fetchAllFeedBooks();
+    console.log(`Parsed ${feedBooks.length} books from the "${SHELF}" RSS feed\n`);
+  } catch (err) {
+    const csvPath = process.env.GOODREADS_CSV_PATH;
+    if (csvPath && /\b(404|403)\b/.test(err.message)) {
+      const status = err.message.match(/\b(404|403)\b/)[0];
+      console.log(`RSS feed returned ${status}, falling back to CSV export: ${csvPath}\n`);
+      const csvText = fs.readFileSync(path.resolve(csvPath), 'utf8');
+      feedBooks = parseCsvExport(csvText);
+      console.log(`Parsed ${feedBooks.length} books from CSV export\n`);
+    } else {
+      throw err;
+    }
+  }
 
   // Exclude drafts/versions so a Studio edit never looks like a second book.
   const existing = await client.fetch(`
@@ -513,4 +619,7 @@ module.exports = {
   cleanTitle,
   cleanReview,
   parseFeed,
+  parseCsvExport,
+  parseCsvRows,
+  parseCsvDate,
 };
