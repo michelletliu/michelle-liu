@@ -1,9 +1,8 @@
 /**
  * Sync books from a Goodreads shelf into Sanity shelfItem docs.
  *
- * Primary source: Goodreads RSS feed (list_rss). Falls back to a Goodreads
- * library CSV export when the feed is unavailable (Goodreads removed public
- * RSS access in November 2026 — set GOODREADS_CSV_PATH to a committed export).
+ * Primary source: Goodreads RSS feed (list_rss). Falls back to live CSV
+ * download (requires GOODREADS_COOKIE), then to a committed CSV export.
  *
  * - Creates new book shelfItems that don't exist yet (matched by Goodreads
  *   book id when available, otherwise cleaned title + author disambiguation).
@@ -20,10 +19,14 @@
  *   SANITY_TOKEN         Sanity Editor token (required to write; dry-run without it)
  *   GOODREADS_USER_ID    Goodreads numeric user id (default 126741914)
  *   GOODREADS_SHELF      Shelf name (default "read")
- *   GOODREADS_CSV_PATH   Path to a Goodreads library export CSV (fallback when RSS is unavailable)
+ *   GOODREADS_COOKIE     Full Cookie header from a logged-in Goodreads session
+ *                        (enables live CSV download when RSS is unavailable)
+ *   GOODREADS_CSV_PATH   Path to a committed Goodreads export CSV (last-resort fallback)
  *
  * Run: SANITY_TOKEN=your_token node scripts/sync-goodreads-rss.js
- * To update: download a fresh export from goodreads.com/review/import and commit it.
+ * To add the GOODREADS_COOKIE secret: copy the Cookie header from a logged-in
+ * Goodreads request (DevTools → Network → any goodreads.com request → Headers)
+ * and add it as GOODREADS_COOKIE in your GitHub repo secrets.
  */
 
 const fs = require('fs');
@@ -417,6 +420,20 @@ function parseCsvExport(csvText, { requireReadDate = true } = {}) {
   });
 }
 
+async function fetchGoodreadsCsv(cookie) {
+  const url = `https://www.goodreads.com/review_porter/export/${USER_ID}/goodreads_export.csv`;
+  const res = await fetch(url, {
+    headers: {
+      'User-Agent': 'michelle-liu-goodreads-sync/1.0',
+      'Cookie': cookie,
+    },
+  });
+  if (!res.ok) {
+    throw new Error(`Goodreads CSV export returned ${res.status} ${res.statusText}`);
+  }
+  return res.text();
+}
+
 async function fetchFeedPage(page) {
   const url = feedUrl(page);
   const res = await fetch(url, {
@@ -463,15 +480,35 @@ async function main() {
     feedBooks = await fetchAllFeedBooks();
     console.log(`Parsed ${feedBooks.length} books from the "${SHELF}" RSS feed\n`);
   } catch (err) {
-    const csvPath = process.env.GOODREADS_CSV_PATH;
-    if (csvPath && /\b(404|403)\b/.test(err.message)) {
-      const status = err.message.match(/\b(404|403)\b/)[0];
-      console.log(`RSS feed returned ${status}, falling back to CSV export: ${csvPath}\n`);
+    if (!/\b(404|403)\b/.test(err.message)) throw err;
+
+    const status = err.message.match(/\b(404|403)\b/)[0];
+    console.log(`RSS feed returned ${status}, trying CSV export...\n`);
+
+    // Try to download a fresh CSV directly from Goodreads.
+    const cookie = process.env.GOODREADS_COOKIE;
+    if (cookie) {
+      try {
+        const csvText = await fetchGoodreadsCsv(cookie);
+        feedBooks = parseCsvExport(csvText);
+        console.log(`Parsed ${feedBooks.length} books from live Goodreads CSV export\n`);
+      } catch (csvErr) {
+        console.warn(`Live CSV download failed (${csvErr.message}), falling back to committed file`);
+      }
+    }
+
+    // Last resort: use the committed CSV file.
+    if (!feedBooks) {
+      const csvPath = process.env.GOODREADS_CSV_PATH;
+      if (!csvPath) {
+        throw new Error(
+          `RSS unavailable and no fallback: set GOODREADS_COOKIE for live download or GOODREADS_CSV_PATH for a committed export`
+        );
+      }
+      console.log(`Falling back to committed CSV: ${csvPath}\n`);
       const csvText = fs.readFileSync(path.resolve(csvPath), 'utf8');
       feedBooks = parseCsvExport(csvText);
-      console.log(`Parsed ${feedBooks.length} books from CSV export\n`);
-    } else {
-      throw err;
+      console.log(`Parsed ${feedBooks.length} books from committed CSV export\n`);
     }
   }
 

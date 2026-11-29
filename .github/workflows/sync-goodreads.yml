@@ -32,7 +32,10 @@ jobs:
           SANITY_TOKEN: ${{ secrets.SANITY_TOKEN }}
           GOODREADS_USER_ID: "126741914"
           GOODREADS_SHELF: read
-          # Fallback when the Goodreads RSS feed is unavailable (404/403).
-          # To add new books: download a fresh export from goodreads.com/review/import and commit it.
+          # Live CSV download (preferred fallback when RSS is unavailable).
+          # Add GOODREADS_COOKIE to repo secrets: copy the Cookie header from any
+          # logged-in goodreads.com request (DevTools → Network → Headers).
+          GOODREADS_COOKIE: ${{ secrets.GOODREADS_COOKIE }}
+          # Last-resort fallback if both RSS and live download fail.
           GOODREADS_CSV_PATH: src/components/library/goodreads_library_export.csv
         run: node scripts/sync-goodreads-rss.js
