@@ -506,6 +506,7 @@ export default function AboutPage() {
   // Handle category click - scroll to section
   const handleCategoryClick = (category: AboutCategory) => {
     setActiveCategory(category);
+    archiveNavHoldUntilRef.current = Date.now() + 1000;
     const refMap: Record<AboutCategory, React.RefObject<HTMLDivElement | null>> = {
       hi: hiRef,
       experience: experienceRef,
@@ -517,6 +518,10 @@ export default function AboutPage() {
     const ref = refMap[category];
     if (ref?.current) {
       ref.current.scrollIntoView({ behavior: "smooth", block: "start" });
+      window.setTimeout(() => {
+        archiveNavHoldUntilRef.current = 0;
+        syncNavFromScrollRef.current();
+      }, 1000);
     }
   };
 
@@ -906,12 +911,12 @@ export default function AboutPage() {
                                     href={s.link}
                                     target="_blank"
                                     rel="noopener noreferrer"
-                                    className="text-zinc-600 transition-colors duration-200 hover:text-zinc-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400 focus-visible:ring-offset-2 rounded-sm"
+                                    className="text-zinc-500 transition-colors duration-200 hover:text-blue-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400 focus-visible:ring-offset-2 rounded-sm"
                                   >
                                     {s.name}
                                   </a>
                                 ) : (
-                                  <span className="text-zinc-600">{s.name}</span>
+                                  <span className="text-zinc-500">{s.name}</span>
                                 )}
                               </Fragment>
                             ))}
@@ -963,9 +968,6 @@ export default function AboutPage() {
                   >
                     <ScrollReveal delay={index * 100}>
                       <CommunityCard data={community} />
-                      {index < activeCommunityCards.length - 1 && (
-                        <div className="mt-12 h-px w-full bg-zinc-100" />
-                      )}
                     </ScrollReveal>
                   </div>
                 ))}
@@ -1011,9 +1013,6 @@ export default function AboutPage() {
                                 className="scroll-mt-8"
                               >
                                 <CommunityCard data={community} />
-                                {index < archivedCommunityCards.length - 1 && (
-                                  <div className="mt-12 h-px w-full bg-zinc-100" />
-                                )}
                               </div>
                             ))}
                           </div>

@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import clsx from "clsx";
 import { Chevron } from "../icons/Chevron";
 import { iconSize } from "../shared/iconSizes";
@@ -64,17 +64,27 @@ function Expandable({
   expanded: boolean;
   children: ReactNode;
 }) {
+  const innerRef = useRef<HTMLDivElement>(null);
+  const [height, setHeight] = useState(0);
+
+  useEffect(() => {
+    const el = innerRef.current;
+    if (!el) return;
+    const obs = new ResizeObserver(() => setHeight(el.scrollHeight));
+    obs.observe(el);
+    return () => obs.disconnect();
+  }, []);
+
   return (
     <div
+      style={{ height: expanded ? height : 0 }}
       className={clsx(
-        "grid w-full min-w-0 transition-[grid-template-rows,opacity] duration-200 ease-out",
-        expanded
-          ? "grid-rows-[1fr] opacity-100"
-          : "pointer-events-none grid-rows-[0fr] opacity-0",
+        "w-full min-w-0 overflow-hidden transition-[height,opacity] duration-200 ease-out",
+        expanded ? "opacity-100" : "pointer-events-none opacity-0",
       )}
       aria-hidden={!expanded}
     >
-      <div className="min-h-0 overflow-hidden">{children}</div>
+      <div ref={innerRef}>{children}</div>
     </div>
   );
 }

@@ -1,4 +1,35 @@
 {
-  "creates": [],
+  "creates": [
+    {
+      "_id": "shelfItem-book-gr-27150875",
+      "_type": "shelfItem",
+      "title": "The Politics of Design: A Global Design Manual for Visual Communication",
+      "mediaType": "book",
+      "author": "Ruben Pater",
+      "year": "2026",
+      "isFeatured": false,
+      "isPublished": true,
+      "order": 0,
+      "rating": 4,
+      "dateRead": "2026-11-15",
+      "review": "<b>What is normal? Normalcy is a concept that did not really exist prior to the nineteenth century in Western society. With the rise of the first nation states, documenting and photographing the national population was a way to construct an image of the ideal citizen, from what was actually a patchwork of cultures.</b>\n\nBeautiful spicy little sound bites, perfect for reading on the subway. A collection of short essays and graphic prints relating to the practice of visual communication, aka design.\n\nGreat book for anyone interested in visual graphics as a medium for power (aka designers).\n\n-----------------------------------------------------------\n\n<i>YOU ARE PRIVILEGED. Just reading this sentence makes you part of the 85% of the world population that is literate' and the 20% that understands English.\n\nThe impact of visual communication has increased exponentially. Only a few decades ago visual communication was largely contained within cities or countries. In today's network society, messages ooze into each other, from Tumblr feeds onto Facebook walls.\n\nCommunication was and is a volatile process, wherein misinterpretations cannot be entirely avoided. At the root of miscommunication lies the assumption that people will understand us because we use 'universal' or 'objective' communication.\n\nThe new medium of photography played an important role to categorise groups within society and to define the visual difference of unwanted elements.</i>",
+      "goodreadsUrl": "https://www.goodreads.com/book/show/27150875"
+    },
+    {
+      "_id": "shelfItem-book-gr-246927941",
+      "_type": "shelfItem",
+      "title": "Abandoning a Cat: A Personal Story",
+      "mediaType": "book",
+      "author": "Haruki Murakami",
+      "year": "2026",
+      "isFeatured": false,
+      "isPublished": true,
+      "order": 0,
+      "rating": 4,
+      "dateRead": "2026-11-26",
+      "review": "<b>Most people probably have some depressing experience they can't quite put into words but also can't forget. They live their entire lives unable to completely verbalize what they've suffered.</b>\n\nClassic, matter of fact Murakami. Except this time it’s a personal story of his relationship with his father, and his father’s relationship with grief and history.\n\nIt reads almost like the strange, solitary stories of fiction he writes so often … although this one is true.\n\nA fascinating short peek into the author’s life, which helps illuminate a bit more about why he exists the way he is.",
+      "goodreadsUrl": "https://www.goodreads.com/book/show/246927941"
+    }
+  ],
   "patches": []
 }
