@@ -981,7 +981,14 @@ export default function AboutPage() {
                       onClick={handleArchiveToggle}
                       className="flex min-h-8 items-center gap-1.5 px-0.5 py-0 cursor-pointer"
                     >
-                      <span className="text-lg font-medium tracking-wide text-zinc-400 transition-colors hover:text-zinc-500">
+                      <span
+                        className={clsx(
+                          "text-lg font-medium tracking-wide transition-colors",
+                          archiveOpen
+                            ? "text-zinc-400 hover:text-zinc-500"
+                            : "text-zinc-300 hover:text-zinc-400",
+                        )}
+                      >
                         Archive
                       </span>
                       <Chevron

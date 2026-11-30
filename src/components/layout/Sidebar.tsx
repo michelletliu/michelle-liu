@@ -114,7 +114,14 @@ function Leaf({
             INDENT[indent],
           )}
         >
-          <span className={clsx(LEAF_TEXT, "text-zinc-400 hover:text-zinc-500")}>
+          <span
+            className={clsx(
+              LEAF_TEXT,
+              leaf.nested.expanded
+                ? "text-zinc-400 hover:text-zinc-500"
+                : "text-zinc-300 hover:text-zinc-400",
+            )}
+          >
             {leaf.label}
           </span>
           <Chevron
