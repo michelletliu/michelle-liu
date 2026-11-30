@@ -506,6 +506,7 @@ export default function AboutPage() {
   // Handle category click - scroll to section
   const handleCategoryClick = (category: AboutCategory) => {
     setActiveCategory(category);
+    archiveNavHoldUntilRef.current = Date.now() + 1000;
     const refMap: Record<AboutCategory, React.RefObject<HTMLDivElement | null>> = {
       hi: hiRef,
       experience: experienceRef,
@@ -517,6 +518,10 @@ export default function AboutPage() {
     const ref = refMap[category];
     if (ref?.current) {
       ref.current.scrollIntoView({ behavior: "smooth", block: "start" });
+      window.setTimeout(() => {
+        archiveNavHoldUntilRef.current = 0;
+        syncNavFromScrollRef.current();
+      }, 1000);
     }
   };
 

@@ -2,11 +2,12 @@
 export const ABOUT_SCROLL_THRESHOLD_PX = 250;
 
 /**
- * Archive sits on the Community / Philosophy boundary. A section whose bottom
- * is at 0 is flush with the top of the viewport — keep Community until it has
- * clearly scrolled away.
+ * Community owns the nav while any of it remains above the viewport top.
+ * bottom > 0 means the community section hasn't fully scrolled off screen.
+ * The archive-at-boundary check in communityOwnsNav handles the edge case
+ * where the archive control straddles the Community/Philosophy boundary.
  */
-export const COMMUNITY_STILL_VISIBLE_PX = -48;
+export const COMMUNITY_STILL_VISIBLE_PX = 0;
 
 export type SectionRect<T extends string> = {
   id: T;
