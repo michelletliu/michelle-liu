@@ -100,6 +100,9 @@
   /* Between sm (640) and md (768) — seal / sticky-header clearance. */
   --breakpoint-mid: 660px;
 
+  /* Midpoint of zinc-300 and zinc-400 — collapsed Archive disclosure label. */
+  --color-zinc-350: oklch(78.8% 0.0105 286.18);
+
   /* Prefer SF Mono for all font-mono / code surfaces. */
   --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Monaco, Consolas,
     "Liberation Mono", "Courier New", monospace;
