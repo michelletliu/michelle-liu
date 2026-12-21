@@ -6,6 +6,8 @@ export type LoreCardData = {
   id: string;
   /** Image source for the card */
   imageSrc?: string;
+  /** Responsive srcset so retina screens get a sharp image */
+  imageSrcSet?: string;
   /** Background color for the image placeholder (default: zinc-200) */
   imageBackground?: string;
   /** Main headline text */
@@ -47,6 +49,8 @@ export default function LoreCard({ className, data, onClick }: LoreCardProps) {
         {hasImage ? (
           <ShimmerImage
             src={data.imageSrc}
+            srcSet={data.imageSrcSet}
+            sizes="(min-width: 1024px) 33vw, 50vw"
             alt={data.headline}
             className="absolute inset-0 h-full w-full object-cover transition-transform duration-200 ease-out group-hover:scale-[0.99]"
             loading="lazy"

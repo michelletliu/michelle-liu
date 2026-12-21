@@ -254,6 +254,8 @@ function transformShelfItems(data: ShelfItem[]): MediaCardData[] {
   });
 }
 
+const LORE_IMAGE_WIDTHS = [500, 1000, 1500];
+
 function transformLoreItems(data: LoreItem[]): LoreCardData[] {
   const normalizeLoreLink = (link?: string) => {
     if (!link) return link;
@@ -265,7 +267,12 @@ function transformLoreItems(data: LoreItem[]): LoreCardData[] {
 
   return data.map((item) => ({
     id: item._id,
-    imageSrc: item.image ? urlFor(item.image).width(600).url() : undefined,
+    imageSrc: item.image ? urlFor(item.image).width(1000).url() : undefined,
+    imageSrcSet: item.image
+      ? LORE_IMAGE_WIDTHS.map(
+          (w) => `${urlFor(item.image).width(w).url()} ${w}w`,
+        ).join(", ")
+      : undefined,
     imageBackground: item.imageBackground,
     headline: item.headline,
     date: item.date,
