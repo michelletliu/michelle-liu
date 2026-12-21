@@ -13,9 +13,7 @@ const {
   parseCsvDate,
   cleanIsbn,
   parseOgImage,
-  parseExportStamp,
   parseCsrfToken,
-  parseExportQueuePath,
 } = require('./sync-goodreads-rss.js');
 
 const bookA = { _id: 'a', title: '1984', author: 'George Orwell' };
@@ -223,13 +221,7 @@ test('parseOgImage reads the cover and ignores the nophoto placeholder', () => {
   assert.equal(parseOgImage('<html></html>'), null);
 });
 
-test('import page parsers find the export stamp, csrf token and queue path', () => {
-  const html = `
-    <meta name="csrf-token" content="abc123" />
-    <a href="/review_porter/export_queue/126741914?format=json" data-method="post">Export Library</a>
-    <a href="/review_porter/export/126741914/goodreads_export.csv">Your export from 12/20/2026 - 08:34 PM</a>`;
-  assert.equal(parseExportStamp(html), '12/20/2026 - 08:34 PM');
-  assert.equal(parseCsrfToken(html), 'abc123');
-  assert.equal(parseExportQueuePath(html), '/review_porter/export_queue/126741914?format=json');
-  assert.equal(parseExportStamp('<p>No exports yet</p>'), null);
+test('parseCsrfToken reads the Rails csrf-token meta tag', () => {
+  assert.equal(parseCsrfToken('<meta name="csrf-token" content="abc123" />'), 'abc123');
+  assert.equal(parseCsrfToken('<html></html>'), null);
 });

@@ -439,21 +439,22 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 // The CSV export has no covers, so look one up per book: the Goodreads book
 // page's og:image first (same art the RSS feed used), then Open Library by
 // ISBN, then Open Library by title + author. Goodreads answers bursts with a
-// bot challenge (202, empty body), so space requests out and fall through.
+// bot challenge (202, empty body), so space requests out, back off once, and
+// otherwise fall through.
 async function lookupCover(item) {
-  if (item.bookId) {
+  for (const waitMs of item.bookId ? [1500, 10000] : []) {
     try {
-      await sleep(1500);
+      await sleep(waitMs);
       const res = await fetch(`https://www.goodreads.com/book/show/${item.bookId}`, {
         headers: { 'User-Agent': 'michelle-liu-goodreads-sync/1.0' },
       });
-      if (res.ok) {
-        const cover = parseOgImage(await res.text());
-        if (cover) return cover;
-      }
+      if (res.status === 202) continue;
+      const cover = res.ok ? parseOgImage(await res.text()) : null;
+      if (cover) return cover;
     } catch (err) {
       console.warn(`  cover lookup failed for "${item.title}" on Goodreads: ${err.message}`);
     }
+    break;
   }
   if (item.isbn) {
     const url = `https://covers.openlibrary.org/b/isbn/${item.isbn}-L.jpg`;
@@ -479,6 +480,10 @@ async function lookupCover(item) {
   return null;
 }
 
+// Same endpoints Goodreads' own "Export Library" button uses: POST to queue an
+// export, then HEAD the CSV until its x-export-creation-time changes.
+const EXPORT_URL = `https://www.goodreads.com/review_porter/export/${USER_ID}`;
+const EXPORT_FILE_URL = `${EXPORT_URL}/goodreads_export.csv`;
 const IMPORT_PAGE = 'https://www.goodreads.com/review/import';
 const EXPORT_POLL_MS = 15000;
 const EXPORT_TIMEOUT_MS = 5 * 60 * 1000;
@@ -487,81 +492,63 @@ function goodreadsPageHeaders(cookie) {
   return { 'User-Agent': 'michelle-liu-goodreads-sync/1.0', 'Cookie': cookie };
 }
 
-// "Your export from 12/20/2026 - 08:34 PM" on the import/export page.
-function parseExportStamp(html) {
-  const match = html.match(/Your export from\s*([^<]+?)\s*</i);
-  return match ? match[1].trim() : null;
-}
-
 function parseCsrfToken(html) {
   const match = html.match(/<meta[^>]+name=["']csrf-token["'][^>]+content=["']([^"']+)["']/i);
   return match ? decodeEntities(match[1]) : null;
 }
 
-// Path the "Export Library" button posts to, as linked from the page itself.
-function parseExportQueuePath(html) {
-  const match = html.match(/\/review_porter\/export_queue[^"'\s<>]*/i);
-  return match ? decodeEntities(match[0]) : null;
-}
-
-async function fetchImportPage(cookie) {
-  const res = await fetch(IMPORT_PAGE, { headers: goodreadsPageHeaders(cookie), redirect: 'manual' });
-  if (!res.ok) throw new Error(`import page returned ${res.status} ${res.statusText} (GOODREADS_COOKIE expired?)`);
-  return res.text();
+/** When the current export was generated, or null if there is none. */
+async function exportCreationTime(cookie) {
+  const res = await fetch(EXPORT_FILE_URL, {
+    method: 'HEAD',
+    headers: goodreadsPageHeaders(cookie),
+    redirect: 'manual',
+  });
+  if (!res.ok) return null;
+  return res.headers.get('x-export-creation-time') || res.headers.get('last-modified') || 'unknown';
 }
 
 /**
  * The export CSV is only as fresh as the last "Export Library" click, so press
- * it for the user: queue a new export, then wait for the page's "Your export
- * from …" stamp to change. Throws if a fresh export can't be confirmed.
+ * it for the user and wait for the new file. Throws if it can't confirm one.
  */
 async function requestFreshExport(cookie) {
-  const html = await fetchImportPage(cookie);
-  const before = parseExportStamp(html);
-  const csrf = parseCsrfToken(html);
-  const queuePath = parseExportQueuePath(html);
-  console.log(`Current export: ${before || 'none'}; queue path: ${queuePath || 'not found'}; csrf: ${csrf ? 'found' : 'missing'}`);
-  if (!queuePath) {
-    // Log what the page does have, so a changed export flow can be traced from the run.
-    const unique = (re) => [...new Set([...html.matchAll(re)].map((m) => m[1]))];
-    const title = (html.match(/<title>([^<]*)<\/title>/i) || [])[1]?.trim();
-    const exportRefs = unique(/(?:href|action|src|data-[\w-]+)=["']([^"']*export[^"']*)["']/gi);
-    const scripts = unique(/<script[^>]+src=["']([^"']+)["']/gi);
-    const button = (html.match(/.{0,200}Export Library.{0,200}/is) || [])[0]?.replace(/\s+/g, ' ');
-    console.log(`Import page: "${title}" (${html.length} bytes)`);
-    console.log(`  export refs: ${exportRefs.join(', ') || 'none'}`);
-    console.log(`  scripts: ${scripts.join(', ') || 'none'}`);
-    console.log(`  button markup: ${button || 'no "Export Library" text'}`);
-    throw new Error('no export_queue link on the import page');
-  }
+  const before = await exportCreationTime(cookie);
 
-  const res = await fetch(new URL(queuePath, IMPORT_PAGE), {
+  // Rails rejects the POST without the CSRF token from a signed-in page.
+  const page = await fetch(IMPORT_PAGE, { headers: goodreadsPageHeaders(cookie), redirect: 'manual' });
+  if (!page.ok) throw new Error(`import page returned ${page.status} ${page.statusText} (GOODREADS_COOKIE expired?)`);
+  const csrf = parseCsrfToken(await page.text());
+  if (!csrf) throw new Error('no CSRF token on the import page');
+
+  const res = await fetch(EXPORT_URL, {
     method: 'POST',
     headers: {
       ...goodreadsPageHeaders(cookie),
+      'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
+      'X-CSRF-Token': csrf,
       'X-Requested-With': 'XMLHttpRequest',
-      ...(csrf ? { 'X-CSRF-Token': csrf } : {}),
     },
+    body: 'format=json',
     redirect: 'manual',
   });
-  console.log(`Queued export: ${res.status} ${res.statusText}`);
-  if (!res.ok) throw new Error(`export queue returned ${res.status} ${res.statusText}`);
+  if (!res.ok) throw new Error(`export request returned ${res.status} ${res.statusText}`);
+  console.log(`Requested a fresh export (previous: ${before || 'none'})`);
 
   const deadline = Date.now() + EXPORT_TIMEOUT_MS;
   while (Date.now() < deadline) {
-    await new Promise((resolve) => setTimeout(resolve, EXPORT_POLL_MS));
-    const stamp = parseExportStamp(await fetchImportPage(cookie));
-    if (stamp && stamp !== before) {
-      console.log(`Fresh export ready: ${stamp}\n`);
+    await sleep(EXPORT_POLL_MS);
+    const created = await exportCreationTime(cookie);
+    if (created && created !== before) {
+      console.log(`Fresh export ready: ${created}\n`);
       return;
     }
   }
-  throw new Error(`export did not refresh within ${EXPORT_TIMEOUT_MS / 60000} minutes (still ${before || 'none'})`);
+  throw new Error(`export did not refresh within ${EXPORT_TIMEOUT_MS / 60000} minutes`);
 }
 
 async function fetchGoodreadsCsv(cookie) {
-  const url = `https://www.goodreads.com/review_porter/export/${USER_ID}/goodreads_export.csv`;
-  const res = await fetch(url, {
+  const res = await fetch(EXPORT_FILE_URL, {
     headers: goodreadsPageHeaders(cookie),
     // An expired session 302s to the login page; don't follow it and parse HTML as CSV.
     redirect: 'manual',
@@ -822,7 +809,5 @@ module.exports = {
   parseCsvDate,
   cleanIsbn,
   parseOgImage,
-  parseExportStamp,
   parseCsrfToken,
-  parseExportQueuePath,
 };
