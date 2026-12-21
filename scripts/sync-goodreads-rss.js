@@ -427,11 +427,17 @@ async function fetchGoodreadsCsv(cookie) {
       'User-Agent': 'michelle-liu-goodreads-sync/1.0',
       'Cookie': cookie,
     },
+    // An expired session 302s to the login page; don't follow it and parse HTML as CSV.
+    redirect: 'manual',
   });
   if (!res.ok) {
-    throw new Error(`Goodreads CSV export returned ${res.status} ${res.statusText}`);
+    throw new Error(`Goodreads CSV export returned ${res.status} ${res.statusText} (GOODREADS_COOKIE expired?)`);
   }
-  return res.text();
+  const text = await res.text();
+  if (!text.trimStart().startsWith('Book Id')) {
+    throw new Error('Goodreads CSV export did not return a CSV (GOODREADS_COOKIE expired?)');
+  }
+  return text;
 }
 
 async function fetchFeedPage(page) {
@@ -506,6 +512,13 @@ async function main() {
         );
       }
       console.log(`Falling back to committed CSV: ${csvPath}\n`);
+      // The committed export is a frozen snapshot: still sync it, but fail the run
+      // so a dead live source doesn't hide behind a green check.
+      console.error(
+        '::error::Goodreads sync used the committed CSV snapshot; new reads will not appear. ' +
+          'Set or refresh the GOODREADS_COOKIE secret.'
+      );
+      process.exitCode = 1;
       const csvText = fs.readFileSync(path.resolve(csvPath), 'utf8');
       feedBooks = parseCsvExport(csvText);
       console.log(`Parsed ${feedBooks.length} books from committed CSV export\n`);
