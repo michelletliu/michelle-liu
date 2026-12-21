@@ -388,7 +388,7 @@ function parseCsvRows(text) {
 
 /**
  * Parse a Goodreads library CSV export into the same item shape as parseFeed().
- * Cover URLs are not present in the CSV export (they're set to null).
+ * The CSV has no cover URLs (cover is null); lookupCover() fills them in later.
  */
 function parseCsvExport(csvText, { requireReadDate = true } = {}) {
   const rows = parseCsvRows(csvText);
@@ -415,23 +415,152 @@ function parseCsvExport(csvText, { requireReadDate = true } = {}) {
       review: cleanReview(col(row, 'My Review') || null),
       goodreadsUrl: bookId ? `https://www.goodreads.com/book/show/${bookId}` : null,
       cover: null,
+      isbn: cleanIsbn(col(row, 'ISBN13')) || cleanIsbn(col(row, 'ISBN')),
       isFavorite: isFavoriteShelf(col(row, 'Bookshelves')),
     }];
   });
 }
 
-async function fetchGoodreadsCsv(cookie) {
-  const url = `https://www.goodreads.com/review_porter/export/${USER_ID}/goodreads_export.csv`;
-  const res = await fetch(url, {
+// Goodreads writes ISBNs as ="9780060929879" (or ="" when unknown).
+function cleanIsbn(raw) {
+  const digits = (raw || '').replace(/[^0-9X]/gi, '');
+  return digits.length === 10 || digits.length === 13 ? digits : null;
+}
+
+function parseOgImage(html) {
+  const match = html.match(/<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)["']/i);
+  const url = match ? decodeEntities(match[1]) : null;
+  // Books without art get a generic "nophoto" placeholder; treat that as no cover.
+  return url && !/nophoto/i.test(url) ? url : null;
+}
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+// The CSV export has no covers, so look one up per book: the Goodreads book
+// page's og:image first (same art the RSS feed used), then Open Library by
+// ISBN, then Open Library by title + author. Goodreads answers bursts with a
+// bot challenge (202, empty body), so space requests out, back off once, and
+// otherwise fall through.
+async function lookupCover(item) {
+  for (const waitMs of item.bookId ? [1500, 10000] : []) {
+    try {
+      await sleep(waitMs);
+      const res = await fetch(`https://www.goodreads.com/book/show/${item.bookId}`, {
+        headers: { 'User-Agent': 'michelle-liu-goodreads-sync/1.0' },
+      });
+      if (res.status === 202) continue;
+      const cover = res.ok ? parseOgImage(await res.text()) : null;
+      if (cover) return cover;
+    } catch (err) {
+      console.warn(`  cover lookup failed for "${item.title}" on Goodreads: ${err.message}`);
+    }
+    break;
+  }
+  if (item.isbn) {
+    const url = `https://covers.openlibrary.org/b/isbn/${item.isbn}-L.jpg`;
+    try {
+      // ?default=false makes Open Library 404 instead of serving a blank image.
+      const res = await fetch(`${url}?default=false`, { method: 'HEAD' });
+      if (res.ok) return url;
+    } catch (err) {
+      console.warn(`  cover lookup failed for "${item.title}" on Open Library: ${err.message}`);
+    }
+  }
+  if (item.title) {
+    const params = new URLSearchParams({ title: item.title, limit: '1', fields: 'cover_i' });
+    if (item.author) params.set('author', item.author);
+    try {
+      const res = await fetch(`https://openlibrary.org/search.json?${params}`);
+      const coverId = res.ok ? (await res.json()).docs?.[0]?.cover_i : null;
+      if (coverId) return `https://covers.openlibrary.org/b/id/${coverId}-L.jpg`;
+    } catch (err) {
+      console.warn(`  cover search failed for "${item.title}" on Open Library: ${err.message}`);
+    }
+  }
+  return null;
+}
+
+// Same endpoints Goodreads' own "Export Library" button uses: POST to queue an
+// export, then HEAD the CSV until its x-export-creation-time changes.
+const EXPORT_URL = `https://www.goodreads.com/review_porter/export/${USER_ID}`;
+const EXPORT_FILE_URL = `${EXPORT_URL}/goodreads_export.csv`;
+const IMPORT_PAGE = 'https://www.goodreads.com/review/import';
+const EXPORT_POLL_MS = 15000;
+const EXPORT_TIMEOUT_MS = 5 * 60 * 1000;
+
+function goodreadsPageHeaders(cookie) {
+  return { 'User-Agent': 'michelle-liu-goodreads-sync/1.0', 'Cookie': cookie };
+}
+
+function parseCsrfToken(html) {
+  const match = html.match(/<meta[^>]+name=["']csrf-token["'][^>]+content=["']([^"']+)["']/i);
+  return match ? decodeEntities(match[1]) : null;
+}
+
+/** When the current export was generated, or null if there is none. */
+async function exportCreationTime(cookie) {
+  const res = await fetch(EXPORT_FILE_URL, {
+    method: 'HEAD',
+    headers: goodreadsPageHeaders(cookie),
+    redirect: 'manual',
+  });
+  if (!res.ok) return null;
+  return res.headers.get('x-export-creation-time') || res.headers.get('last-modified') || 'unknown';
+}
+
+/**
+ * The export CSV is only as fresh as the last "Export Library" click, so press
+ * it for the user and wait for the new file. Throws if it can't confirm one.
+ */
+async function requestFreshExport(cookie) {
+  const before = await exportCreationTime(cookie);
+
+  // Rails rejects the POST without the CSRF token from a signed-in page.
+  const page = await fetch(IMPORT_PAGE, { headers: goodreadsPageHeaders(cookie), redirect: 'manual' });
+  if (!page.ok) throw new Error(`import page returned ${page.status} ${page.statusText} (GOODREADS_COOKIE expired?)`);
+  const csrf = parseCsrfToken(await page.text());
+  if (!csrf) throw new Error('no CSRF token on the import page');
+
+  const res = await fetch(EXPORT_URL, {
+    method: 'POST',
     headers: {
-      'User-Agent': 'michelle-liu-goodreads-sync/1.0',
-      'Cookie': cookie,
+      ...goodreadsPageHeaders(cookie),
+      'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
+      'X-CSRF-Token': csrf,
+      'X-Requested-With': 'XMLHttpRequest',
     },
+    body: 'format=json',
+    redirect: 'manual',
+  });
+  if (!res.ok) throw new Error(`export request returned ${res.status} ${res.statusText}`);
+  console.log(`Requested a fresh export (previous: ${before || 'none'})`);
+
+  const deadline = Date.now() + EXPORT_TIMEOUT_MS;
+  while (Date.now() < deadline) {
+    await sleep(EXPORT_POLL_MS);
+    const created = await exportCreationTime(cookie);
+    if (created && created !== before) {
+      console.log(`Fresh export ready: ${created}\n`);
+      return;
+    }
+  }
+  throw new Error(`export did not refresh within ${EXPORT_TIMEOUT_MS / 60000} minutes`);
+}
+
+async function fetchGoodreadsCsv(cookie) {
+  const res = await fetch(EXPORT_FILE_URL, {
+    headers: goodreadsPageHeaders(cookie),
+    // An expired session 302s to the login page; don't follow it and parse HTML as CSV.
+    redirect: 'manual',
   });
   if (!res.ok) {
-    throw new Error(`Goodreads CSV export returned ${res.status} ${res.statusText}`);
+    throw new Error(`Goodreads CSV export returned ${res.status} ${res.statusText} (GOODREADS_COOKIE expired?)`);
   }
-  return res.text();
+  const text = await res.text();
+  if (!text.trimStart().startsWith('Book Id')) {
+    throw new Error('Goodreads CSV export did not return a CSV (GOODREADS_COOKIE expired?)');
+  }
+  return text;
 }
 
 async function fetchFeedPage(page) {
@@ -489,6 +618,13 @@ async function main() {
     const cookie = process.env.GOODREADS_COOKIE;
     if (cookie) {
       try {
+        try {
+          await requestFreshExport(cookie);
+        } catch (exportErr) {
+          // Still sync the last export, but flag the run: new reads won't show up.
+          console.error(`::error::Could not refresh the Goodreads export (${exportErr.message}); syncing the last one.`);
+          process.exitCode = 1;
+        }
         const csvText = await fetchGoodreadsCsv(cookie);
         feedBooks = parseCsvExport(csvText);
         console.log(`Parsed ${feedBooks.length} books from live Goodreads CSV export\n`);
@@ -506,6 +642,13 @@ async function main() {
         );
       }
       console.log(`Falling back to committed CSV: ${csvPath}\n`);
+      // The committed export is a frozen snapshot: still sync it, but fail the run
+      // so a dead live source doesn't hide behind a green check.
+      console.error(
+        '::error::Goodreads sync used the committed CSV snapshot; new reads will not appear. ' +
+          'Set or refresh the GOODREADS_COOKIE secret.'
+      );
+      process.exitCode = 1;
       const csvText = fs.readFileSync(path.resolve(csvPath), 'utf8');
       feedBooks = parseCsvExport(csvText);
       console.log(`Parsed ${feedBooks.length} books from committed CSV export\n`);
@@ -572,7 +715,10 @@ async function main() {
       if (item.review && !match.review) set.review = item.review;
       if (item.goodreadsUrl && !match.goodreadsUrl) set.goodreadsUrl = item.goodreadsUrl;
       if (item.year && !match.year) set.year = item.year;
-      if (item.cover && !match.externalCoverUrl && !match.hasCover) set.externalCoverUrl = item.cover;
+      if (!match.externalCoverUrl && !match.hasCover) {
+        const cover = item.cover || (await lookupCover(item));
+        if (cover) set.externalCoverUrl = cover;
+      }
 
       if (Object.keys(set).length > 0) {
         patches.push({ _id: match._id, title: match.title, set });
@@ -581,12 +727,14 @@ async function main() {
       const uniqueMatches = collapseMatches(matches);
       if (uniqueMatches.length === 0) {
         // No existing title/id match — genuinely new book.
+        if (!item.cover) item.cover = await lookupCover(item);
         creates.push(buildCreateDoc(item));
       } else if (
         item.author &&
         !uniqueMatches.some((m) => m.author && authorsMatch(m.author, item.author))
       ) {
         // Same short title, different author (e.g. two unrelated "1984"s) — create.
+        if (!item.cover) item.cover = await lookupCover(item);
         creates.push(buildCreateDoc(item));
       } else {
         // Candidates exist but couldn't uniquely match — never invent a duplicate.
@@ -659,4 +807,7 @@ module.exports = {
   parseCsvExport,
   parseCsvRows,
   parseCsvDate,
+  cleanIsbn,
+  parseOgImage,
+  parseCsrfToken,
 };
