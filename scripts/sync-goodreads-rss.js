@@ -436,25 +436,38 @@ function parseOgImage(html) {
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-// The CSV export has no covers, so look one up per book: the Goodreads book
-// page's og:image first (same art the RSS feed used), then Open Library by
-// ISBN, then Open Library by title + author. Goodreads answers bursts with a
-// bot challenge (202, empty body), so space requests out, back off once, and
-// otherwise fall through.
+// The CSV export has no covers, so look one up per book. Covers must be clean
+// publisher art: Goodreads' og:image is; Open Library's are often scans of
+// library copies (stickers, "DISCARDED" labels), so it's only a last resort
+// for books Goodreads has no art for. When Goodreads is just unreachable (its
+// bot challenge answers bursts with 202 and an empty body), leave the cover
+// empty: the next run looks up missing covers again.
 async function lookupCover(item) {
-  for (const waitMs of item.bookId ? [1500, 10000] : []) {
-    try {
+  if (item.bookId) {
+    let goodreadsHasNoArt = false;
+    for (const waitMs of [1500, 15000, 45000]) {
       await sleep(waitMs);
-      const res = await fetch(`https://www.goodreads.com/book/show/${item.bookId}`, {
-        headers: { 'User-Agent': 'michelle-liu-goodreads-sync/1.0' },
-      });
-      if (res.status === 202) continue;
-      const cover = res.ok ? parseOgImage(await res.text()) : null;
-      if (cover) return cover;
-    } catch (err) {
-      console.warn(`  cover lookup failed for "${item.title}" on Goodreads: ${err.message}`);
+      try {
+        const res = await fetch(`https://www.goodreads.com/book/show/${item.bookId}`, {
+          headers: { 'User-Agent': 'michelle-liu-goodreads-sync/1.0' },
+        });
+        if (res.status === 202) continue;
+        if (!res.ok) {
+          goodreadsHasNoArt = res.status === 404;
+          break;
+        }
+        const cover = parseOgImage(await res.text());
+        if (cover) return cover;
+        goodreadsHasNoArt = true;
+      } catch (err) {
+        console.warn(`  cover lookup failed for "${item.title}" on Goodreads: ${err.message}`);
+      }
+      break;
     }
-    break;
+    if (!goodreadsHasNoArt) {
+      console.warn(`  no cover yet for "${item.title}": Goodreads unavailable, retrying next run`);
+      return null;
+    }
   }
   if (item.isbn) {
     const url = `https://covers.openlibrary.org/b/isbn/${item.isbn}-L.jpg`;
