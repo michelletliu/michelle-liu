@@ -11,6 +11,11 @@ const {
   parseCsvExport,
   parseCsvRows,
   parseCsvDate,
+  cleanIsbn,
+  parseOgImage,
+  parseExportStamp,
+  parseCsrfToken,
+  parseExportQueuePath,
 } = require('./sync-goodreads-rss.js');
 
 const bookA = { _id: 'a', title: '1984', author: 'George Orwell' };
@@ -188,4 +193,43 @@ test('parseCsvExport strips Goodreads series suffixes from titles', () => {
   ].join('\n');
   const items = parseCsvExport(csv);
   assert.equal(items[0].title, "The Handmaid's Tale");
+});
+
+test('cleanIsbn unwraps Goodreads ="…" ISBNs and drops blanks', () => {
+  assert.equal(cleanIsbn('="9780060929879"'), '9780060929879');
+  assert.equal(cleanIsbn('="006092987X"'), '006092987X');
+  assert.equal(cleanIsbn('=""'), null);
+  assert.equal(cleanIsbn(''), null);
+});
+
+test('parseCsvExport carries ISBN13, falling back to ISBN', () => {
+  const csv = [
+    'Book Id,Title,Author,ISBN,ISBN13,My Rating,Date Read,Bookshelves,Exclusive Shelf,My Review',
+    '5129,Brave New World,Aldous Huxley,"=""0060929871""","=""9780060929879""",4,2026/12/12,,read,',
+    '1,No Thirteen,Someone,"=""0060929871""","=""""",0,2026/12/01,,read,',
+  ].join('\n');
+  const [withIsbn13, withIsbn10] = parseCsvExport(csv);
+  assert.equal(withIsbn13.isbn, '9780060929879');
+  assert.equal(withIsbn10.isbn, '0060929871');
+});
+
+test('parseOgImage reads the cover and ignores the nophoto placeholder', () => {
+  const cover = 'https://m.media-amazon.com/images/S/compressed.photo.goodreads.com/books/1575509280i/5129.jpg';
+  assert.equal(parseOgImage(`<meta property="og:image" content="${cover}">`), cover);
+  assert.equal(
+    parseOgImage('<meta property="og:image" content="https://s.gr-assets.com/assets/nophoto/book/111x148.png">'),
+    null
+  );
+  assert.equal(parseOgImage('<html></html>'), null);
+});
+
+test('import page parsers find the export stamp, csrf token and queue path', () => {
+  const html = `
+    <meta name="csrf-token" content="abc123" />
+    <a href="/review_porter/export_queue/126741914?format=json" data-method="post">Export Library</a>
+    <a href="/review_porter/export/126741914/goodreads_export.csv">Your export from 12/20/2026 - 08:34 PM</a>`;
+  assert.equal(parseExportStamp(html), '12/20/2026 - 08:34 PM');
+  assert.equal(parseCsrfToken(html), 'abc123');
+  assert.equal(parseExportQueuePath(html), '/review_porter/export_queue/126741914?format=json');
+  assert.equal(parseExportStamp('<p>No exports yet</p>'), null);
 });

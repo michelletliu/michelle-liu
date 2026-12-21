@@ -39,3 +39,11 @@ jobs:
           # Last-resort fallback if both RSS and live download fail.
           GOODREADS_CSV_PATH: src/components/library/goodreads_library_export.csv
         run: node scripts/sync-goodreads-rss.js
+
+      - name: Backfill reading start dates
+        # Runs even when the sync step flags a stale export, so new books still
+        # pick up the "Dates Read" range from scripts/goodreads-reading-dates.json.
+        if: ${{ !cancelled() }}
+        env:
+          SANITY_TOKEN: ${{ secrets.SANITY_TOKEN }}
+        run: node scripts/backfill-reading-dates.js
