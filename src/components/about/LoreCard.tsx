@@ -45,12 +45,12 @@ export default function LoreCard({ className, data, onClick }: LoreCardProps) {
   const content = (
     <>
       {/* Image */}
-      <div className="relative h-[140px] md:h-[200px] w-full shrink-0 rounded-2xl sm:rounded-3xl">
+      <div className="relative h-[180px] md:h-[200px] w-full shrink-0 rounded-2xl sm:rounded-3xl">
         {hasImage ? (
           <ShimmerImage
             src={data.imageSrc}
             srcSet={data.imageSrcSet}
-            sizes="(min-width: 1024px) 33vw, 50vw"
+            sizes="(min-width: 1024px) 33vw, (min-width: 768px) 50vw, 100vw"
             alt={data.headline}
             className="absolute inset-0 h-full w-full object-cover transition-transform duration-200 ease-out group-hover:scale-[0.99]"
             loading="lazy"
@@ -72,15 +72,10 @@ export default function LoreCard({ className, data, onClick }: LoreCardProps) {
       <div className="flex w-full flex-col px-1 font-['Michelle',sans-serif] pt-2 max-md:pb-4 text-base tracking-[0.005em] leading-tight">
         {/* Headline row with arrow */}
         <div className="flex w-full items-center justify-between">
-          <div className="flex flex-col gap-0 max-md:gap-1">
-            <span className="text-zinc-600 text-base font-medium leading-normal">
-              {data.headline}
-              {data.date && <span className="hidden md:inline text-zinc-400 text-base font-normal"> • {data.date}</span>}
-            </span>
-            {data.date && (
-              <span className="md:hidden text-zinc-400 font-normal text-base leading-tight">{data.date}</span>
-            )}
-          </div>
+          <span className="text-zinc-600 text-base font-medium leading-normal">
+            {data.headline}
+            {data.date && <span className="text-zinc-400 text-base font-normal"> • {data.date}</span>}
+          </span>
           {/* Arrow - hidden on mobile, hover on desktop */}
           <span className="hidden text-zinc-700 text-sm opacity-0 transition-opacity duration-200 ease-out md:inline md:group-hover:opacity-100">
             <ArrowUpRight />
@@ -88,7 +83,7 @@ export default function LoreCard({ className, data, onClick }: LoreCardProps) {
         </div>
         {/* Description - always visible on mobile, fade up on hover for desktop */}
         {data.description && (
-          <p className="whitespace-pre-wrap max-md:pt-1 pt-0.5 font-normal text-sm  sm:text-base tracking-[0.005em] leading-normal max-md:leading-snug text-zinc-400 md:opacity-0 md:translate-y-1 md:transition-all md:duration-300 md:ease-out md:group-hover:opacity-100 md:group-hover:translate-y-0">{data.description}</p>
+          <p className="whitespace-pre-wrap max-md:pt-1 pt-0.5 font-normal text-base tracking-[0.005em] leading-normal max-md:leading-snug text-zinc-400 md:opacity-0 md:translate-y-1 md:transition-all md:duration-300 md:ease-out md:group-hover:opacity-100 md:group-hover:translate-y-0">{data.description}</p>
         )}
       </div>
     </>

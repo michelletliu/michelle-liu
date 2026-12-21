@@ -1138,7 +1138,7 @@ export default function AboutPage() {
             {isLoading ? (
               <LoadingSpinner label="Loading..." className="py-4" />
             ) : loreItems.length > 0 ? (
-              <div className="grid grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-4 md:gap-y-5 md:gap-x-6">
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-4 md:gap-y-5 md:gap-x-6">
                 {loreItems.map((lore, index) => (
                   <ScrollReveal key={lore.id} delay={index * 80}>
                     <LoreCard
