@@ -993,7 +993,7 @@ export default function AboutPage() {
                           "text-lg font-medium tracking-wide transition-colors",
                           archiveOpen
                             ? "text-zinc-400 hover:text-zinc-500"
-                            : "text-zinc-300 hover:text-zinc-400",
+                            : "text-zinc-350 hover:text-zinc-400",
                         )}
                       >
                         Archive
