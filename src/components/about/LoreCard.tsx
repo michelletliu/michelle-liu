@@ -72,15 +72,10 @@ export default function LoreCard({ className, data, onClick }: LoreCardProps) {
       <div className="flex w-full flex-col px-1 font-['Michelle',sans-serif] pt-2 max-md:pb-4 text-base tracking-[0.005em] leading-tight">
         {/* Headline row with arrow */}
         <div className="flex w-full items-center justify-between">
-          <div className="flex flex-col gap-0 max-md:gap-1">
-            <span className="text-zinc-600 text-base font-medium leading-normal">
-              {data.headline}
-              {data.date && <span className="hidden md:inline text-zinc-400 text-base font-normal"> • {data.date}</span>}
-            </span>
-            {data.date && (
-              <span className="md:hidden text-zinc-400 font-normal text-base leading-tight">{data.date}</span>
-            )}
-          </div>
+          <span className="text-zinc-600 text-base font-medium leading-normal">
+            {data.headline}
+            {data.date && <span className="text-zinc-400 text-base font-normal"> • {data.date}</span>}
+          </span>
           {/* Arrow - hidden on mobile, hover on desktop */}
           <span className="hidden text-zinc-700 text-sm opacity-0 transition-opacity duration-200 ease-out md:inline md:group-hover:opacity-100">
             <ArrowUpRight />
