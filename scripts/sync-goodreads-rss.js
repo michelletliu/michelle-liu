@@ -522,8 +522,17 @@ async function requestFreshExport(cookie) {
   const queuePath = parseExportQueuePath(html);
   console.log(`Current export: ${before || 'none'}; queue path: ${queuePath || 'not found'}; csrf: ${csrf ? 'found' : 'missing'}`);
   if (!queuePath) {
-    const paths = [...new Set(html.match(/\/review_porter\/[^"'\s<>]*/gi) || [])];
-    throw new Error(`no export_queue link on the import page (review_porter paths seen: ${paths.join(', ') || 'none'})`);
+    // Log what the page does have, so a changed export flow can be traced from the run.
+    const unique = (re) => [...new Set([...html.matchAll(re)].map((m) => m[1]))];
+    const title = (html.match(/<title>([^<]*)<\/title>/i) || [])[1]?.trim();
+    const exportRefs = unique(/(?:href|action|src|data-[\w-]+)=["']([^"']*export[^"']*)["']/gi);
+    const scripts = unique(/<script[^>]+src=["']([^"']+)["']/gi);
+    const button = (html.match(/.{0,200}Export Library.{0,200}/is) || [])[0]?.replace(/\s+/g, ' ');
+    console.log(`Import page: "${title}" (${html.length} bytes)`);
+    console.log(`  export refs: ${exportRefs.join(', ') || 'none'}`);
+    console.log(`  scripts: ${scripts.join(', ') || 'none'}`);
+    console.log(`  button markup: ${button || 'no "Export Library" text'}`);
+    throw new Error('no export_queue link on the import page');
   }
 
   const res = await fetch(new URL(queuePath, IMPORT_PAGE), {
