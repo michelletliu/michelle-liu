@@ -45,12 +45,12 @@ export default function LoreCard({ className, data, onClick }: LoreCardProps) {
   const content = (
     <>
       {/* Image */}
-      <div className="relative h-[140px] md:h-[200px] w-full shrink-0 rounded-2xl sm:rounded-3xl">
+      <div className="relative h-[180px] md:h-[200px] w-full shrink-0 rounded-2xl sm:rounded-3xl">
         {hasImage ? (
           <ShimmerImage
             src={data.imageSrc}
             srcSet={data.imageSrcSet}
-            sizes="(min-width: 1024px) 33vw, 50vw"
+            sizes="(min-width: 1024px) 33vw, (min-width: 768px) 50vw, 100vw"
             alt={data.headline}
             className="absolute inset-0 h-full w-full object-cover transition-transform duration-200 ease-out group-hover:scale-[0.99]"
             loading="lazy"
