@@ -57,7 +57,7 @@ export default function ExperienceCard({ className, data }: ExperienceCardProps)
           )}
         </div>
         {data.subtitle && (
-          <p className="text-sm md:text-base tracking-[0.005em] font-normal leading-snug text-zinc-400">
+          <p className="mt-1 text-sm md:text-base tracking-[0.005em] font-normal leading-snug text-zinc-400">
             {data.subtitle}
           </p>
         )}
