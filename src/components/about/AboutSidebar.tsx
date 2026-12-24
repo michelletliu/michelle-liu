@@ -6,7 +6,7 @@ import {
 } from "./communityNav";
 
 // Sidebar navigation categories
-export type AboutCategory = "hi" | "experience" | "community" | "philosophy" | "shelf" | "lore";
+export type AboutCategory = "hi" | "experience" | "community" | "events" | "philosophy" | "shelf" | "lore";
 
 // Shelf subcategories
 export type ShelfSubcategory = "books" | "music" | "movies";
@@ -82,6 +82,7 @@ export default function AboutSidebar({
     switch (id) {
       case "hi":
       case "experience":
+      case "events":
       case "philosophy":
       case "lore":
         onCategoryClick(id as AboutCategory);
@@ -117,6 +118,7 @@ export default function AboutSidebar({
       expanded: (isCommunityActive || archiveOpen) && communityLeaves.length > 0,
       children: communityLeaves,
     },
+    { kind: "item", id: "events", label: "Events" },
     { kind: "item", id: "philosophy", label: "Philosophy" },
     {
       kind: "group",

@@ -64,7 +64,7 @@ export function communityOwnsNav(
 
 /**
  * Expanding/collapsing Archive shrinks Community to a short strip at the
- * section boundary. Philosophy then contains the spy line even though the
+ * section boundary. The next section then contains the spy line even though the
  * Archive control is still on screen. Keep Community until Archive / the
  * community section has fully left the top of the viewport.
  */
@@ -77,8 +77,10 @@ export function resolveAboutCategory<T extends string>(
   const picked =
     sectionAtThreshold(sections, threshold) ??
     firstIntersectingSection(sections, viewportHeight);
-  const community = sections.find((section) => section.id === "community");
-  if (picked === "philosophy" && communityOwnsNav(community, archive)) {
+  const communityIndex = sections.findIndex((section) => section.id === "community");
+  const community = sections[communityIndex];
+  const next = community && sections[communityIndex + 1];
+  if (next && picked === next.id && communityOwnsNav(community, archive)) {
     return "community" as T;
   }
   return picked;
