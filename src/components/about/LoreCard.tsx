@@ -45,7 +45,7 @@ export default function LoreCard({ className, data, onClick }: LoreCardProps) {
   const content = (
     <>
       {/* Image */}
-      <div className="relative h-[180px] md:h-[200px] w-full shrink-0 rounded-2xl sm:rounded-3xl">
+      <div className="relative aspect-[373/200] md:aspect-auto md:h-[200px] w-full shrink-0 rounded-2xl sm:rounded-3xl">
         {hasImage ? (
           <ShimmerImage
             src={data.imageSrc}
