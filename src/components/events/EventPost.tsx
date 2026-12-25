@@ -1,135 +1,154 @@
-import { useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState, type RefObject } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import clsx from "clsx";
-import { Chevron } from "../icons/Chevron";
 import { Close } from "../icons/Close";
 import { ghostIconButtonClass } from "../shared/ghostIconButton";
-import { iconSize } from "../shared/iconSizes";
 import { INLINE_LINK_CLASS } from "../shared/inlineLink";
 import ShimmerImage from "../shared/ShimmerImage";
 import { eventImageUrl, formatEventDate, type LumaEvent } from "./events";
 
 const FADE =
   "data-[state=open]:animate-[overlayFadeIn_200ms_ease-out] data-[state=closed]:animate-[overlayFadeOut_200ms_ease-in_forwards]";
+const EASE_OUT = "cubic-bezier(0.16, 1, 0.3, 1)";
+const PHOTO_TILTS = [-4, 3, -2, 5, -3, 2];
 
 type EventPostProps = {
   event: LumaEvent;
   /** Cover first */
   images: string[];
+  /** The polaroid that was clicked; the post grows out of it */
+  triggerRef: RefObject<HTMLElement | null>;
 };
 
-/** Expanded polaroid: swipe through the cover and photos, like a post. */
-export default function EventPost({ event, images }: EventPostProps) {
+/** Opened polaroid, with its photos fanned out from underneath. */
+export default function EventPost({ event, images, triggerRef }: EventPostProps) {
   return (
     <Dialog.Portal>
-      <Dialog.Overlay className={clsx("fixed inset-0 z-[99999] bg-zinc-100/95", FADE)} />
-      <Dialog.Content
-        aria-describedby={undefined}
+      <Dialog.Overlay
         className={clsx(
-          "pointer-events-none! fixed inset-0 z-[99999] flex items-center justify-center p-4 focus:outline-none",
+          "fixed inset-0 z-[99999] overflow-y-auto overflow-x-hidden bg-zinc-100/95",
           FADE,
         )}
       >
-        <Dialog.Close
-          className={ghostIconButtonClass(
-            "sm",
-            "pointer-events-auto fixed right-4 top-4 text-zinc-500",
-          )}
-          aria-label="Close event"
-        >
-          <Close size="12px" />
-        </Dialog.Close>
-        <div className="pointer-events-auto w-[min(90vw,65vh)] animate-[scaleIn_300ms_ease-out] rounded-sm border border-zinc-100 bg-white p-3 pb-6 shadow-elevated motion-reduce:animate-none">
-          <PhotoStrip title={event.title} images={images} />
-          <Dialog.Title className="mt-4 px-1 text-base font-medium leading-snug text-zinc-600">
-            {event.title}
-          </Dialog.Title>
-          <p className="mt-1 flex justify-between gap-4 px-1 text-sm text-zinc-400">
-            <span>
-              {[formatEventDate(event.date), event.location].filter(Boolean).join(" • ")}
-            </span>
-            <a
-              href={`https://luma.com/${event.slug}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className={clsx(INLINE_LINK_CLASS, "shrink-0")}
+        <div className="flex min-h-full items-center justify-center px-6 py-16">
+          <Dialog.Content aria-describedby={undefined} className="focus:outline-none">
+            <Dialog.Close
+              className={ghostIconButtonClass("sm", "fixed right-4 top-4 z-20 text-zinc-500")}
+              aria-label="Close event"
             >
-              View on Luma
-            </a>
-          </p>
+              <Close size="12px" />
+            </Dialog.Close>
+            <PolaroidStack event={event} images={images} triggerRef={triggerRef} />
+          </Dialog.Content>
         </div>
-      </Dialog.Content>
+      </Dialog.Overlay>
     </Dialog.Portal>
   );
 }
 
-function PhotoStrip({ title, images }: { title: string; images: string[] }) {
-  const stripRef = useRef<HTMLDivElement>(null);
-  const [active, setActive] = useState(0);
+function PolaroidStack({ event, images, triggerRef }: EventPostProps) {
+  const mainRef = useRef<HTMLDivElement>(null);
+  const photosRef = useRef<HTMLDivElement>(null);
+  // Picking a photo swaps it with the cover, so every image stays on screen
+  const [mainIndex, setMainIndex] = useState(0);
+  const photoCount = images.length - 1;
 
-  const goTo = (index: number) => {
-    const strip = stripRef.current;
-    if (!strip) return;
-    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    strip.scrollTo({
-      left: index * strip.clientWidth,
-      behavior: reduceMotion ? "auto" : "smooth",
-    });
-  };
+  useLayoutEffect(() => {
+    const main = mainRef.current;
+    if (!main || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+
+    // Photos wait under the main polaroid until it lands, then slide out
+    const animations = [...(photosRef.current?.children ?? [])].map((photo, index) =>
+      photo.animate(
+        [
+          { transform: offsetTo(photo, main), opacity: 0 },
+          { opacity: 1, offset: 0.1 },
+          {},
+        ],
+        { duration: 700, delay: 280 + index * 60, easing: EASE_OUT, fill: "backwards" },
+      ),
+    );
+    if (triggerRef.current) {
+      const scale = triggerRef.current.offsetWidth / main.offsetWidth;
+      animations.push(
+        main.animate(
+          [{ transform: `${offsetTo(main, triggerRef.current)} scale(${scale})` }, {}],
+          { duration: 450, easing: EASE_OUT },
+        ),
+      );
+    }
+    return () => animations.forEach((animation) => animation.cancel());
+  }, [triggerRef]);
 
   return (
-    <div className="relative">
+    <div className="flex flex-col items-center gap-10 md:flex-row md:items-start md:gap-12">
       <div
-        ref={stripRef}
-        tabIndex={images.length > 1 ? 0 : undefined}
-        role="group"
-        aria-label={`${title} photos`}
-        onScroll={({ currentTarget }) =>
-          setActive(Math.round(currentTarget.scrollLeft / currentTarget.clientWidth))
-        }
-        onKeyDown={(e) => {
-          if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
-          e.preventDefault();
-          goTo(active + (e.key === "ArrowRight" ? 1 : -1));
-        }}
-        className="scrollbar-hide flex snap-x snap-mandatory overflow-x-auto rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400"
+        ref={mainRef}
+        className="z-10 w-[min(80vw,24rem)] shrink-0 rounded-sm border border-zinc-100 bg-white p-3 pb-6 shadow-elevated md:sticky md:top-16 md:w-[min(36vw,60vh)]"
       >
-        {images.map((src, index) => (
-          <ShimmerImage
-            key={src}
-            src={eventImageUrl(src, 1200)}
-            alt={index === 0 ? `${title} cover` : `${title}, photo ${index}`}
-            loading="eager"
-            className="h-full w-full object-contain"
-            wrapperClassName="aspect-square w-full shrink-0 snap-center bg-zinc-50"
-          />
-        ))}
+        {/* Already loaded by the polaroid it came from, so no shimmer */}
+        <img
+          src={eventImageUrl(images[mainIndex])}
+          alt={mainIndex === 0 ? `${event.title} cover` : `${event.title}, photo ${mainIndex}`}
+          className="aspect-square w-full rounded-sm bg-zinc-50 object-contain"
+        />
+        <Dialog.Title className="mt-4 px-1 text-base font-medium leading-snug text-zinc-600">
+          {event.title}
+        </Dialog.Title>
+        <p className="mt-1 flex justify-between gap-4 px-1 text-sm text-zinc-400">
+          <span>{[formatEventDate(event.date), event.location].filter(Boolean).join(" • ")}</span>
+          <a
+            href={`https://luma.com/${event.slug}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={clsx(INLINE_LINK_CLASS, "shrink-0")}
+          >
+            View on Luma
+          </a>
+        </p>
       </div>
-      {images.length > 1 && (
-        <div className="mt-2 flex items-center justify-center gap-2 text-zinc-400">
-          <button
-            type="button"
-            aria-label="Previous photo"
-            disabled={active === 0}
-            onClick={() => goTo(active - 1)}
-            className={ghostIconButtonClass("sm", "disabled:opacity-30")}
-          >
-            <Chevron size={iconSize("sm")} direction="left" />
-          </button>
-          <span className="text-sm tabular-nums" aria-live="polite">
-            {active + 1} / {images.length}
-          </span>
-          <button
-            type="button"
-            aria-label="Next photo"
-            disabled={active === images.length - 1}
-            onClick={() => goTo(active + 1)}
-            className={ghostIconButtonClass("sm", "disabled:opacity-30")}
-          >
-            <Chevron size={iconSize("sm")} />
-          </button>
+      {photoCount > 0 && (
+        <div
+          ref={photosRef}
+          className={clsx(
+            "grid w-[min(84vw,26rem)] md:w-[min(44vw,40rem)]",
+            photoCount > 4 ? "grid-cols-3" : "grid-cols-2",
+          )}
+        >
+          {images.slice(1).map((image, index) => {
+            const isMain = mainIndex === index + 1;
+            return (
+              <div key={image} className="relative hover:z-10 focus-within:z-10">
+                <button
+                  type="button"
+                  aria-label={isMain ? "Show cover" : `Show photo ${index + 1}`}
+                  onClick={() => setMainIndex(isMain ? 0 : index + 1)}
+                  className="-mx-1 block w-[calc(100%+0.5rem)] cursor-pointer rounded-sm border border-zinc-100 bg-white p-1.5 pb-5 shadow-media transition-transform duration-200 ease-out hover:scale-[1.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400 md:p-2 md:pb-7"
+                  style={{ rotate: `${PHOTO_TILTS[index % PHOTO_TILTS.length]}deg` }}
+                >
+                  <ShimmerImage
+                    src={eventImageUrl(isMain ? images[0] : image)}
+                    alt=""
+                    loading="eager"
+                    className="h-full w-full object-cover"
+                    rounded="rounded-sm"
+                    wrapperClassName="aspect-square w-full overflow-hidden"
+                  />
+                </button>
+              </div>
+            );
+          })}
         </div>
       )}
     </div>
   );
+}
+
+/** Translation that puts the center of one element over another's. */
+function offsetTo(from: Element, to: Element): string {
+  const a = from.getBoundingClientRect();
+  const b = to.getBoundingClientRect();
+  const x = b.left + b.width / 2 - (a.left + a.width / 2);
+  const y = b.top + b.height / 2 - (a.top + a.height / 2);
+  return `translate(${x}px, ${y}px)`;
 }
