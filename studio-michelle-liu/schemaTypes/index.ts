@@ -10,6 +10,7 @@ import {flatlaySketchbook} from './flatlaySketchbook'
 import {aboutPage} from './aboutPage'
 import {experience} from './experience'
 import {community} from './community'
+import {eventPhotos} from './eventPhotos'
 import {shelfItem} from './shelfItem'
 import {loreItem} from './loreItem'
 import {aboutQuote} from './aboutQuote'
@@ -54,6 +55,7 @@ export const schemaTypes = [
   aboutPage,
   experience,
   community,
+  eventPhotos,
   shelfItem,
   loreItem,
   aboutQuote,

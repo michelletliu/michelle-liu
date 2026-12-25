@@ -7,10 +7,12 @@ const TILTS = [-1.5, 1, -0.5, 1.5, -1];
 
 type EventPolaroidProps = {
   event: LumaEvent;
+  /** Photos from the day, shown right after the cover */
+  photos?: string[];
   index: number;
 };
 
-export default function EventPolaroid({ event, index }: EventPolaroidProps) {
+export default function EventPolaroid({ event, photos = [], index }: EventPolaroidProps) {
   return (
     <Dialog.Root>
       <Dialog.Trigger
@@ -29,7 +31,7 @@ export default function EventPolaroid({ event, index }: EventPolaroidProps) {
         </span>
         <span className="block text-sm text-zinc-400">{formatEventDate(event.date)}</span>
       </Dialog.Trigger>
-      <EventPost event={event} />
+      <EventPost event={event} images={[event.cover, ...photos, ...event.photos]} />
     </Dialog.Root>
   );
 }

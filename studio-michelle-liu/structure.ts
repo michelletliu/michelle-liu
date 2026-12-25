@@ -113,6 +113,12 @@ export const structure = (S: StructureBuilder) =>
         .schemaType('community')
         .child(S.documentTypeList('community').title('Communities')),
 
+      // Event Photos
+      S.listItem()
+        .title('Event Photos')
+        .schemaType('eventPhotos')
+        .child(S.documentTypeList('eventPhotos').title('Event Photos')),
+
       S.divider(),
 
       // ===== SHELF SECTION =====

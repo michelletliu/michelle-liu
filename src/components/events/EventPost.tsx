@@ -12,8 +12,14 @@ import { eventImageUrl, formatEventDate, type LumaEvent } from "./events";
 const FADE =
   "data-[state=open]:animate-[overlayFadeIn_200ms_ease-out] data-[state=closed]:animate-[overlayFadeOut_200ms_ease-in_forwards]";
 
+type EventPostProps = {
+  event: LumaEvent;
+  /** Cover first */
+  images: string[];
+};
+
 /** Expanded polaroid: swipe through the cover and photos, like a post. */
-export default function EventPost({ event }: { event: LumaEvent }) {
+export default function EventPost({ event, images }: EventPostProps) {
   return (
     <Dialog.Portal>
       <Dialog.Overlay className={clsx("fixed inset-0 z-[99999] bg-zinc-100/95", FADE)} />
@@ -34,7 +40,7 @@ export default function EventPost({ event }: { event: LumaEvent }) {
           <Close size="12px" />
         </Dialog.Close>
         <div className="pointer-events-auto w-[min(90vw,65vh)] animate-[scaleIn_300ms_ease-out] rounded-sm border border-zinc-100 bg-white p-3 pb-6 shadow-elevated motion-reduce:animate-none">
-          <PhotoStrip event={event} />
+          <PhotoStrip title={event.title} images={images} />
           <Dialog.Title className="mt-4 px-1 text-base font-medium leading-snug text-zinc-600">
             {event.title}
           </Dialog.Title>
@@ -57,10 +63,9 @@ export default function EventPost({ event }: { event: LumaEvent }) {
   );
 }
 
-function PhotoStrip({ event }: { event: LumaEvent }) {
+function PhotoStrip({ title, images }: { title: string; images: string[] }) {
   const stripRef = useRef<HTMLDivElement>(null);
   const [active, setActive] = useState(0);
-  const images = [event.cover, ...event.photos];
 
   const goTo = (index: number) => {
     const strip = stripRef.current;
@@ -78,7 +83,7 @@ function PhotoStrip({ event }: { event: LumaEvent }) {
         ref={stripRef}
         tabIndex={images.length > 1 ? 0 : undefined}
         role="group"
-        aria-label={`${event.title} photos`}
+        aria-label={`${title} photos`}
         onScroll={({ currentTarget }) =>
           setActive(Math.round(currentTarget.scrollLeft / currentTarget.clientWidth))
         }
@@ -93,7 +98,7 @@ function PhotoStrip({ event }: { event: LumaEvent }) {
           <ShimmerImage
             key={src}
             src={eventImageUrl(src, 1200)}
-            alt={index === 0 ? `${event.title} cover` : `${event.title}, photo ${index}`}
+            alt={index === 0 ? `${title} cover` : `${title}, photo ${index}`}
             loading="eager"
             className="h-full w-full object-contain"
             wrapperClassName="aspect-square w-full shrink-0 snap-center bg-zinc-50"

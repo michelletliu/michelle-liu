@@ -265,6 +265,14 @@ export const COMMUNITIES_QUERY = `
   }
 `;
 
+// Query for photos added to Luma events
+export const EVENT_PHOTOS_QUERY = `
+  *[_type == "eventPhotos" && defined(lumaUrl)] | order(_createdAt asc) {
+    lumaUrl,
+    "photos": photos[defined(asset)].asset->url
+  }
+`;
+
 // Query for shelf items (books, music, movies)
 export const SHELF_ITEMS_QUERY = `
   *[_type == "shelfItem" && isPublished == true] | order(isFeatured desc, order asc) {

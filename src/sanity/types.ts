@@ -541,6 +541,11 @@ export interface Community {
   order?: number;
 }
 
+export interface EventPhotos {
+  lumaUrl: string;
+  photos: string[] | null;
+}
+
 export type ShelfMediaType = "book" | "music" | "movie";
 
 export interface ShelfItem {
