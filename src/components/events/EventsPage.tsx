@@ -15,7 +15,7 @@ export default function EventsPage() {
         <p>Bringing good people together,</p>
         <p>one polaroid at a time.</p>
       </PageHeader>
-      <NavigationTabs activeTab="events" heroAnimationPlayed={heroAnimationPlayed} />
+      <NavigationTabs heroAnimationPlayed={heroAnimationPlayed} />
       <main className="w-full px-16 pt-4 pb-16 max-md:px-6">
         <EventsGrid className="lg:grid-cols-4" />
       </main>

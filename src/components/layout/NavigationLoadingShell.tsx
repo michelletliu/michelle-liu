@@ -7,7 +7,6 @@ type NavigationLoadingShellProps = {
 const tabs = [
   { id: "work", label: "Work" },
   { id: "art", label: "Art" },
-  { id: "events", label: "Events" },
   { id: "about", label: "About" },
 ] as const;
 

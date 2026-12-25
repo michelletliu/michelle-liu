@@ -14,10 +14,11 @@ import { ScrollReveal } from "../shared/ScrollReveal";
 import { preloadArtPage, preloadAboutPage, preloadWorkPage } from "../../sanity/preload";
 import { warmWorkPage } from "../shared/doorwayWarm";
 
-type NavigationTab = "work" | "art" | "events" | "about";
+type NavigationTab = "work" | "art" | "about";
 
 type NavigationTabsProps = {
-  activeTab: NavigationTab;
+  /** Omit on pages that aren't one of the tabs */
+  activeTab?: NavigationTab;
   heroAnimationPlayed?: boolean;
 };
 
@@ -42,7 +43,6 @@ type NavigationTabItem = {
 const NAVIGATION_TABS: NavigationTabItem[] = [
   { id: "work", text: "Work", href: "/" },
   { id: "art", text: "Art", href: "/art" },
-  { id: "events", text: "Events", href: "/events" },
   { id: "about", text: "About", href: "/about" },
 ];
 
@@ -85,7 +85,7 @@ const TagBackgroundImageAndText = forwardRef<HTMLAnchorElement, TagBackgroundIma
 );
 
 /**
- * Navigation tabs component - Work / Art / Events / About
+ * Navigation tabs component - Work / Art / About
  * Used across all main pages for consistent navigation
  */
 export default function NavigationTabs({ activeTab }: NavigationTabsProps) {
@@ -106,8 +106,6 @@ export default function NavigationTabs({ activeTab }: NavigationTabsProps) {
       if (href === "/art") {
         void preloadArtPage();
         void import("../art/ArtPage");
-      } else if (href === "/events") {
-        void import("../events/EventsPage");
       } else if (href === "/about") {
         void preloadAboutPage();
         void import("../about/AboutPage");
@@ -137,7 +135,6 @@ export default function NavigationTabs({ activeTab }: NavigationTabsProps) {
   const tabRefs = useRef<Record<NavigationTab, HTMLAnchorElement | null>>({
     work: null,
     art: null,
-    events: null,
     about: null,
   });
   const pendingHrefRef = useRef<string | null>(null);
@@ -159,7 +156,7 @@ export default function NavigationTabs({ activeTab }: NavigationTabsProps) {
 
   const updateIndicator = useCallback(() => {
     const container = containerRef.current;
-    const activeButton = tabRefs.current[displayedActiveTab];
+    const activeButton = displayedActiveTab && tabRefs.current[displayedActiveTab];
 
     if (!container || !activeButton) return;
 
