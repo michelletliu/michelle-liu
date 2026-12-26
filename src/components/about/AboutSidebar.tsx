@@ -130,7 +130,7 @@ export default function AboutSidebar({
         count: shelfCounts?.[s.id],
       })),
     },
-    { kind: "item", id: "lore", label: "Lore" },
+    { kind: "item", id: "lore", label: activeCategory === "lore" ? "Lore ⟡˙⋆" : "Lore" },
   ];
 
   // Which leaf reads as active depends on the current section.

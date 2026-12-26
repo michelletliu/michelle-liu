@@ -48,7 +48,7 @@ export default function LoreCard({ className, data, onClick }: LoreCardProps) {
   const content = (
     <>
       {/* Image */}
-      <div className="pointer-events-auto relative aspect-[373/200] w-64 shrink-0 origin-left scale-[var(--card-scale,1)] rounded-2xl bg-white ring-2 ring-white sm:rounded-3xl md:w-72">
+      <div className="pointer-events-auto relative aspect-[373/200] w-64 shrink-0 origin-left scale-[var(--card-scale,1)] rounded-2xl bg-white shadow-[0_0_20px_8px_white] sm:rounded-3xl md:w-72">
         <div className="h-full w-full opacity-[calc(0.35+0.65*var(--focus,1))]">
           {hasImage ? (
             <ShimmerImage
