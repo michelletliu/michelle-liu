@@ -90,3 +90,15 @@ test("firstIntersectingSection falls back to the first on-screen section", () =>
   ];
   assert.equal(firstIntersectingSection(sections, 800), "experience");
 });
+
+test("resolveAboutCategory keeps community over whichever section follows it", () => {
+  const sections = [
+    { id: "community", top: -1800, bottom: 80 },
+    { id: "events", top: 80, bottom: 900 },
+    { id: "philosophy", top: 900, bottom: 1600 },
+  ];
+  assert.equal(
+    resolveAboutCategory(sections, ABOUT_SCROLL_THRESHOLD_PX, 800),
+    "community",
+  );
+});

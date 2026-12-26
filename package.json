@@ -43,6 +43,7 @@
     "clsx": "*",
     "cmdk": "^1.1.1",
     "embla-carousel-react": "^8.6.0",
+    "exif-reader": "^2.0.3",
     "framer-motion": "^12.25.0",
     "hls.js": "^1.6.15",
     "input-otp": "^1.4.2",
@@ -59,6 +60,7 @@
     "react-resizable-panels": "^2.1.7",
     "recharts": "^2.15.2",
     "resend": "^6.7.0",
+    "sharp": "^0.34.5",
     "sonner": "^2.0.3",
     "tailwind-merge": "*",
     "tailwindcss": "^4.1.18",
@@ -83,8 +85,9 @@
     "prebuild": "node scripts/generate-changelog-json.js",
     "build": "next build --webpack",
     "start": "next start",
-    "test": "node --test --experimental-strip-types src/lib/protected-project-access.test.ts src/lib/shallowPath.test.ts src/lib/muxPoster.test.ts src/lib/formatOwnerCity.test.ts src/lib/sanityImageDimensions.test.ts src/lib/galleryTileAspectRatio.test.ts src/lib/gallery/shareEditAuth.test.ts src/lib/gemini/galleryImage.test.ts src/components/about/AboutPage.test.ts src/components/about/aboutScrollSpy.test.ts src/components/about/communityNav.test.ts src/components/about/CommunityCard.test.ts src/components/library/BookDetailModal.test.ts src/components/library/sortBooks.test.ts src/components/componentsStructure.test.ts src/components/system/componentSection.test.ts src/components/system/inputMatrix.test.ts src/components/system/MotionSection.test.ts src/components/shared/FieldInput.test.ts src/components/shared/iconSizes.test.ts src/components/system/iconSection.test.ts src/components/system/canvasDust.test.ts src/components/system/colorSection.test.ts src/components/SocialLinks.test.ts src/components/home/HomePageClient.contact-badge.test.ts src/components/screentime/ScreentimePage.test.ts src/components/project/ProjectModal.test.ts app/layout.test.ts",
+    "test": "node --test --experimental-strip-types src/lib/protected-project-access.test.ts src/lib/shallowPath.test.ts src/lib/muxPoster.test.ts src/lib/formatOwnerCity.test.ts src/lib/sanityImageDimensions.test.ts src/lib/galleryTileAspectRatio.test.ts src/lib/gallery/shareEditAuth.test.ts src/lib/gemini/galleryImage.test.ts src/components/about/AboutPage.test.ts src/components/about/aboutScrollSpy.test.ts src/components/about/communityNav.test.ts src/components/about/CommunityCard.test.ts src/components/events/eventPhotos.test.ts src/components/events/eventFilters.test.ts studio-michelle-liu/scripts/matchEventPhotos.test.ts src/components/library/BookDetailModal.test.ts src/components/library/sortBooks.test.ts src/components/componentsStructure.test.ts src/components/system/componentSection.test.ts src/components/system/inputMatrix.test.ts src/components/system/MotionSection.test.ts src/components/shared/FieldInput.test.ts src/components/shared/iconSizes.test.ts src/components/system/iconSection.test.ts src/components/system/canvasDust.test.ts src/components/system/colorSection.test.ts src/components/SocialLinks.test.ts src/components/home/HomePageClient.contact-badge.test.ts src/components/screentime/ScreentimePage.test.ts src/components/project/ProjectModal.test.ts app/layout.test.ts",
     "repair-spotify-links": "node scripts/repair-spotify-urls.js",
+    "event-photos": "cd studio-michelle-liu && ./node_modules/.bin/sanity exec scripts/uploadEventPhotos.ts --with-user-token --",
     "doctor": "npx react-doctor@latest"
   }
 }

@@ -5,7 +5,7 @@ import grainTexture from "../../assets/Rectangle Grain 1.png";
 
 type PageHeaderProps = {
   /** Which page is active - affects description content */
-  variant: "work" | "art" | "about";
+  variant: "work" | "art" | "events" | "about";
   /** Whether the hero animation has already played */
   heroAnimationPlayed?: boolean;
   /** Custom children to render in the description area */

@@ -17,7 +17,8 @@ import { warmWorkPage } from "../shared/doorwayWarm";
 type NavigationTab = "work" | "art" | "about";
 
 type NavigationTabsProps = {
-  activeTab: NavigationTab;
+  /** Omit on pages that aren't one of the tabs */
+  activeTab?: NavigationTab;
   heroAnimationPlayed?: boolean;
 };
 
@@ -112,6 +113,7 @@ export default function NavigationTabs({ activeTab }: NavigationTabsProps) {
         void import("../about/CommunityCard");
         void import("../about/ShelfSection");
         void import("../about/LoreCard");
+        void import("../events/EventsGrid");
         void import("../about/MediaCard");
       } else if (href === "/") {
         warmWorkPage();
@@ -154,7 +156,7 @@ export default function NavigationTabs({ activeTab }: NavigationTabsProps) {
 
   const updateIndicator = useCallback(() => {
     const container = containerRef.current;
-    const activeButton = tabRefs.current[displayedActiveTab];
+    const activeButton = displayedActiveTab && tabRefs.current[displayedActiveTab];
 
     if (!container || !activeButton) return;
 

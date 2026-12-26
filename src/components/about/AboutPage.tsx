@@ -2,6 +2,7 @@
 
 import { Fragment, useState, useEffect, useRef, useCallback } from "react";
 import dynamic from "next/dynamic";
+import Link from "next/link";
 import { createPortal } from "react-dom";
 import { useScrollLock } from "../../utils/useScrollLock";
 import { useNavigate } from "@/lib/navigation";
@@ -78,6 +79,7 @@ const CommunityCard = dynamic(() => import("./CommunityCard"));
 const ShelfSection = dynamic(() => import("./ShelfSection"));
 const LoreCard = dynamic(() => import("./LoreCard"));
 const MediaCard = dynamic(() => import("./MediaCard"));
+const EventsGrid = dynamic(() => import("../events/EventsGrid"));
 
 // fadeUpStyles imported from shared animations
 
@@ -342,6 +344,7 @@ export default function AboutPage() {
   const hiRef = useRef<HTMLDivElement>(null);
   const experienceRef = useRef<HTMLDivElement>(null);
   const communityRef = useRef<HTMLDivElement>(null);
+  const eventsRef = useRef<HTMLDivElement>(null);
   const philosophyRef = useRef<HTMLDivElement>(null);
   const shelfRef = useRef<HTMLDivElement>(null);
   const loreRef = useRef<HTMLDivElement>(null);
@@ -518,6 +521,7 @@ export default function AboutPage() {
       hi: hiRef,
       experience: experienceRef,
       community: communityRef,
+      events: eventsRef,
       philosophy: philosophyRef,
       shelf: shelfRef,
       lore: loreRef,
@@ -618,6 +622,7 @@ export default function AboutPage() {
         { id: "hi" as AboutCategory, ref: hiRef },
         { id: "experience" as AboutCategory, ref: experienceRef },
         { id: "community" as AboutCategory, ref: communityRef },
+        { id: "events" as AboutCategory, ref: eventsRef },
         { id: "philosophy" as AboutCategory, ref: philosophyRef },
         { id: "shelf" as AboutCategory, ref: shelfRef },
         { id: "lore" as AboutCategory, ref: loreRef },
@@ -1039,6 +1044,21 @@ export default function AboutPage() {
             ) : (
               <p className="text-zinc-400 text-sm py-4">Add community items in Sanity Studio.</p>
             )}
+          </section>
+
+          {/* Events Section */}
+          <section ref={eventsRef} className="flex flex-col gap-12 w-full scroll-mt-8">
+            <ScrollReveal variant="fade">
+              <SectionHeading title="My Events" subtitle="Some recent nights & weekends" />
+            </ScrollReveal>
+            <EventsGrid limit={6} />
+            <Link
+              href="/events"
+              className="flex min-h-8 w-fit items-center gap-1.5 px-0.5 text-lg font-medium tracking-wide text-zinc-400 transition-colors hover:text-zinc-500"
+            >
+              View all events
+              <Chevron size={iconSize("sm")} className="translate-y-px" />
+            </Link>
           </section>
 
           {/* Philosophy Section - Hardcoded placeholder */}
