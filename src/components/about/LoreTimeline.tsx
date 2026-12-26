@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useMotionValueEvent, useReducedMotion, useScroll, useSpring } from "framer-motion";
 import LoreCard, { type LoreCardData } from "./LoreCard";
 
@@ -16,6 +16,9 @@ type Layout = {
 
 const DESKTOP: Layout = { imageHeight: 154, gap: 32, overlap: 4 };
 const MOBILE: Layout = { imageHeight: 137, gap: 40, overlap: 12 };
+
+/** Height of a date's row, which is centered on its card. */
+const DATE_HEIGHT = 24;
 
 /** How far down the screen the list sits after jumping to Lore from the sidebar. */
 const LANDING_OFFSET = 160;
@@ -64,6 +67,9 @@ function placedTops(count: number, focus: number, layout: Layout, listHeight: nu
  * LoreTimeline - Lightly overlapping cards along a vertical line. Scrolling
  * focuses one card at a time; the rest sit back behind it, smaller and faded.
  * One spring drives every position, size and fade.
+ *
+ * Each date has one dot, beside its first card. Both stick near the top of the
+ * screen while that date's cards scroll past, until the next date pushes them off.
  */
 export default function LoreTimeline({ items }: { items: LoreCardData[] }) {
   const stackRef = useRef<HTMLOListElement>(null);
@@ -75,6 +81,11 @@ export default function LoreTimeline({ items }: { items: LoreCardData[] }) {
   const focus = useSpring(0, { stiffness: 400, damping: 40, restDelta: 0.001 });
 
   const lastIndex = items.length - 1;
+  /** Index of the first card for each date. */
+  const dateStarts = useMemo(
+    () => items.flatMap((item, index) => (index === 0 || item.date !== items[index - 1].date ? [index] : [])),
+    [items],
+  );
   const stackHeight =
     layout.imageHeight +
     Math.max(...items.map((_, index) => cardTops(items.length, index, layout)[lastIndex]));
@@ -116,6 +127,18 @@ export default function LoreTimeline({ items }: { items: LoreCardData[] }) {
         card.style.setProperty("--card-scale", String(cardScale(distance)));
       });
 
+      // Dates use real layout, not transforms, so that CSS sticky follows them.
+      stack.querySelectorAll<HTMLElement>("[data-date]").forEach((date, index) => {
+        const first = dateStarts[index];
+        const next = dateStarts[index + 1] ?? items.length;
+        const end = next < items.length ? tops[next] : tops[lastIndex] + layout.imageHeight / 2;
+        const isFocused = value > first - 1 && value < next;
+        const closeness = isFocused ? Math.min(1, value - first + 1, next - value) : 0;
+        date.style.top = `${tops[first] + (layout.imageHeight - DATE_HEIGHT) / 2}px`;
+        date.style.height = `${end - tops[first]}px`;
+        date.style.setProperty("--focus", String(closeness));
+      });
+
       const from = Math.min(Math.max(Math.floor(value), 0), lastIndex);
       const progress = value - from;
       const gapAfter = (index: number) => (index < lastIndex ? tops[index + 1] - tops[index] : 0);
@@ -126,7 +149,7 @@ export default function LoreTimeline({ items }: { items: LoreCardData[] }) {
       line.style.height = `${tip + below - tops[0]}px`;
       line.style.setProperty("--fade", `${below}px`);
     },
-    [items.length, lastIndex, layout, stackHeight],
+    [dateStarts, items.length, lastIndex, layout, stackHeight],
   );
 
   /** For each card, the page scroll position that focuses it. */
@@ -186,6 +209,19 @@ export default function LoreTimeline({ items }: { items: LoreCardData[] }) {
         className="absolute left-[2.5px] w-0.5 bg-[linear-gradient(to_top,transparent,var(--color-zinc-100)_var(--fade))] md:left-[90.5px]"
         style={{ top: layout.imageHeight / 2 }}
       />
+      {dateStarts.map((start) => (
+        <div key={items[start].id} data-date aria-hidden className="pointer-events-none absolute left-0 z-50">
+          {/* The bottom padding keeps space between a stuck date and the next */}
+          <div className="sticky top-8 pb-4">
+            <div className="flex items-center" style={{ height: DATE_HEIGHT }}>
+              <span className="absolute left-0 hidden whitespace-nowrap font-['Michelle',sans-serif] text-base tracking-[0.005em] text-zinc-400 opacity-[calc(0.5+0.5*var(--focus))] md:block">
+                {items[start].date}
+              </span>
+              <span className="size-[7px] rounded-full bg-zinc-200 ring-4 ring-white md:ml-[88px]" />
+            </div>
+          </div>
+        </div>
+      ))}
       {items.map((item, index) => (
         <li
           key={item.id}
@@ -203,20 +239,6 @@ export default function LoreTimeline({ items }: { items: LoreCardData[] }) {
             if (event.target.matches(":focus-visible")) scrollToCard(index);
           }}
         >
-          <div
-            aria-hidden
-            className="absolute inset-x-0 top-0 flex items-center"
-            style={{ height: layout.imageHeight }}
-          >
-            {item.date !== items[index - 1]?.date && (
-              <span className="absolute left-0 hidden font-['Michelle',sans-serif] text-base tracking-[0.005em] text-zinc-400 opacity-[calc(0.5+0.5*var(--focus))] md:block">
-                {item.date}
-              </span>
-            )}
-            <span className="absolute left-0 rounded-full bg-white ring-4 ring-white md:left-[88px]">
-              <span className="block size-[7px] rounded-full bg-zinc-200" />
-            </span>
-          </div>
           <LoreCard data={item} />
         </li>
       ))}
