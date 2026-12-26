@@ -17,7 +17,7 @@ const OVERLAP = 12;
 /** How far down the screen the list sits after jumping to Lore from the sidebar. */
 const LANDING_OFFSET = 160;
 
-/** How far the line reaches above and below the focused dot before fading out. */
+/** How far the line reaches above the focused dot before fading out. */
 const LINE_REACH = 420;
 
 /** Least scrolling between one card taking focus and the next. */
@@ -27,7 +27,7 @@ const MIN_SCROLL_STEP = 60;
 const cardScale = (distance: number) =>
   distance < 1 ? 1 - 0.12 * distance : Math.max(0.5, 0.88 * 0.87 ** (distance - 1));
 const imageOpacity = (distance: number) =>
-  distance < 1 ? 1 - 0.5 * distance : Math.max(0.08, 0.5 * 0.6 ** (distance - 1));
+  distance < 1 ? 1 - 0.65 * distance : Math.max(0.04, 0.35 * 0.5 ** (distance - 1));
 
 /** Top of every card when `focus` (a fractional index) is the focused one. */
 function cardTops(count: number, focus: number, layout: Layout) {
@@ -101,11 +101,14 @@ export default function LoreTimeline({ items }: { items: LoreCardData[] }) {
       });
 
       const from = Math.min(Math.max(Math.floor(value), 0), lastIndex);
-      const to = Math.min(from + 1, lastIndex);
-      const tip = tops[from] + (tops[to] - tops[from]) * (value - from);
+      const progress = value - from;
+      const gapAfter = (index: number) => (index < lastIndex ? tops[index + 1] - tops[index] : 0);
+      const tip = tops[from] + gapAfter(from) * progress;
+      // Below the focused dot, the line fades out halfway to the next one.
+      const below = (gapAfter(from) * (1 - progress) + gapAfter(from + 1) * progress) / 2;
       line.style.transform = `translateY(${tops[0]}px)`;
-      line.style.height = `${tops[lastIndex] - tops[0]}px`;
-      line.style.setProperty("--tip", `${tip - tops[0]}px`);
+      line.style.height = `${tip + below - tops[0]}px`;
+      line.style.setProperty("--below", `${below}px`);
     },
     [items.length, lastIndex, layout, stackHeight],
   );
@@ -145,16 +148,19 @@ export default function LoreTimeline({ items }: { items: LoreCardData[] }) {
 
   return (
     <ol ref={stackRef} className="relative isolate w-full" style={{ height: stackHeight }}>
-      {/* Runs from the first dot to the last; the gradient follows the focused one */}
+      {/* Starts at the first dot; darkest at the focused one */}
       <span
         ref={lineRef}
         aria-hidden
-        className="absolute left-[3px] w-px overflow-hidden md:left-[91px]"
+        className="absolute left-[3px] w-px overflow-hidden text-zinc-200 md:left-[91px]"
         style={{ top: layout.imageHeight / 2 }}
       >
         <span
-          className="absolute inset-x-0 translate-y-[var(--tip)] bg-gradient-to-b from-transparent via-zinc-200 to-transparent"
-          style={{ top: -LINE_REACH, height: LINE_REACH * 2 }}
+          className="absolute inset-x-0 bottom-0"
+          style={{
+            height: `calc(${LINE_REACH}px + var(--below))`,
+            backgroundImage: `linear-gradient(transparent, currentColor ${LINE_REACH}px, transparent)`,
+          }}
         />
       </span>
       {items.map((item, index) => (
