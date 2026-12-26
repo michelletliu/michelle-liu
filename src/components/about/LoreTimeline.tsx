@@ -60,10 +60,13 @@ function placedTops(count: number, focus: number, layout: Layout, listHeight: nu
  * LoreTimeline - Lightly overlapping cards along a vertical line. Scrolling
  * focuses one card at a time; the rest sit back behind it, smaller and faded.
  * One spring drives every position, size and fade.
+ *
+ * The focused dot and year aren't attached to a card. They stay pinned on
+ * screen while the cards scroll past, so they never appear to jump.
  */
 export default function LoreTimeline({ items }: { items: LoreCardData[] }) {
   const stackRef = useRef<HTMLOListElement>(null);
-  const lineRef = useRef<HTMLSpanElement>(null);
+  const pinRef = useRef<HTMLDivElement>(null);
   const [layout, setLayout] = useState<Layout>(DESKTOP);
   const reduceMotion = useReducedMotion();
   const { scrollY } = useScroll();
@@ -74,6 +77,9 @@ export default function LoreTimeline({ items }: { items: LoreCardData[] }) {
     layout.imageHeight +
     Math.max(...items.map((_, index) => cardTops(items.length, index, layout)[lastIndex]));
 
+  // On mobile the last card's caption needs room below its image too.
+  const captionSpace = layout.spaceBelow - layout.spaceAbove;
+
   useEffect(() => {
     const query = window.matchMedia("(min-width: 768px)");
     const update = () => setLayout(query.matches ? DESKTOP : MOBILE);
@@ -82,13 +88,65 @@ export default function LoreTimeline({ items }: { items: LoreCardData[] }) {
     return () => query.removeEventListener("change", update);
   }, []);
 
+  /** For each card, the page scroll that focuses it and where its dot then sits. */
+  const cardStops = useCallback(() => {
+    const listTop = window.scrollY + (stackRef.current?.getBoundingClientRect().top ?? 0);
+    const landing = listTop - LANDING_OFFSET;
+    const pageEnd = document.documentElement.scrollHeight - window.innerHeight;
+
+    return items.map((_, index) => {
+      const top = placedTops(items.length, index, layout, stackHeight)[index];
+      const dot = top + layout.imageHeight / 2;
+      const centered = listTop + dot - window.innerHeight / 2;
+      // The first cards can't center without scrolling above the heading, and on
+      // tall screens the page can end before the last ones do.
+      const earliest = landing + index * MIN_SCROLL_STEP;
+      const latest = pageEnd - (lastIndex - index) * MIN_SCROLL_STEP;
+      const scroll = Math.min(index === 0 ? landing : Math.max(centered, earliest), latest);
+      return { scroll, dot };
+    });
+  }, [items, lastIndex, layout, stackHeight]);
+
+  /** Position the pinned dot, and the line that runs through it. */
+  const placePin = useCallback(
+    (tops: number[], value: number) => {
+      const stack = stackRef.current;
+      const pin = pinRef.current;
+      if (!stack || !pin) return;
+
+      const stops = cardStops();
+      const next = stops.findIndex((stop) => stop.scroll > window.scrollY);
+      let dot = stops[next === -1 ? lastIndex : 0].dot;
+      if (next > 0) {
+        const [from, to] = [stops[next - 1], stops[next]];
+        const progress = (window.scrollY - from.scroll) / (to.scroll - from.scroll);
+        dot = from.dot + (to.dot - from.dot) * progress;
+      }
+      // CSS pins the dot to the middle of the screen. This only corrects for the
+      // first and last cards, which focus above or below the middle.
+      const pinned = pin.getBoundingClientRect().top - stack.getBoundingClientRect().top;
+
+      const from = Math.min(Math.max(Math.floor(value), 0), lastIndex);
+      const progress = value - from;
+      const gapAfter = (index: number) => (index < lastIndex ? tops[index + 1] - tops[index] : 0);
+      // Below the dot, the line fades out halfway to the next one.
+      const below = (gapAfter(from) * (1 - progress) + gapAfter(from + 1) * progress) / 2;
+      const above = Math.max(0, dot - tops[0] - layout.imageHeight / 2);
+
+      stack.style.setProperty("--pin-offset", `${dot - pinned}px`);
+      stack.style.setProperty("--line-above", `${Math.min(above, LINE_REACH)}px`);
+      stack.style.setProperty("--line-below", `${below}px`);
+    },
+    [cardStops, lastIndex, layout],
+  );
+
   const place = useCallback(
     (value: number) => {
       const stack = stackRef.current;
-      const line = lineRef.current;
-      if (!stack || !line) return;
+      if (!stack) return;
 
       const tops = placedTops(items.length, value, layout, stackHeight);
+      placePin(tops, value);
       stack.querySelectorAll("li").forEach((card, index) => {
         const distance = Math.abs(index - value);
         const closeness = Math.max(0, 1 - distance);
@@ -98,71 +156,90 @@ export default function LoreTimeline({ items }: { items: LoreCardData[] }) {
         card.style.setProperty("--focus-row", `${closeness}fr`);
         card.style.setProperty("--image-opacity", String(imageOpacity(distance)));
         card.style.setProperty("--card-scale", String(cardScale(distance)));
+        stack.style.setProperty(`--focus-${index}`, String(closeness));
       });
-
-      const from = Math.min(Math.max(Math.floor(value), 0), lastIndex);
-      const progress = value - from;
-      const gapAfter = (index: number) => (index < lastIndex ? tops[index + 1] - tops[index] : 0);
-      const tip = tops[from] + gapAfter(from) * progress;
-      // Below the focused dot, the line fades out halfway to the next one.
-      const below = (gapAfter(from) * (1 - progress) + gapAfter(from + 1) * progress) / 2;
-      line.style.transform = `translateY(${tops[0]}px)`;
-      line.style.height = `${tip + below - tops[0]}px`;
-      line.style.setProperty("--below", `${below}px`);
     },
-    [items.length, lastIndex, layout, stackHeight],
+    [items.length, layout, placePin, stackHeight],
   );
 
-  /** For each card, the page scroll position that focuses it. */
-  const scrollStops = useCallback(() => {
-    const listTop = window.scrollY + (stackRef.current?.getBoundingClientRect().top ?? 0);
-    const landing = listTop - LANDING_OFFSET;
-    const pageEnd = document.documentElement.scrollHeight - window.innerHeight;
-
-    return items.map((_, index) => {
-      const top = placedTops(items.length, index, layout, stackHeight)[index];
-      const centered = listTop + top + layout.imageHeight / 2 - window.innerHeight / 2;
-      // The first cards can't center without scrolling above the heading, and on
-      // tall screens the page can end before the last ones do.
-      const earliest = landing + index * MIN_SCROLL_STEP;
-      const latest = pageEnd - (lastIndex - index) * MIN_SCROLL_STEP;
-      return Math.min(index === 0 ? landing : Math.max(centered, earliest), latest);
-    });
-  }, [items, lastIndex, layout, stackHeight]);
-
   const followScroll = useCallback(() => {
-    const distances = scrollStops().map((stop) => Math.abs(stop - window.scrollY));
+    const distances = cardStops().map((stop) => Math.abs(stop.scroll - window.scrollY));
     const index = distances.indexOf(Math.min(...distances));
     if (reduceMotion) focus.jump(index);
     else focus.set(index);
-  }, [focus, reduceMotion, scrollStops]);
+    placePin(placedTops(items.length, focus.get(), layout, stackHeight), focus.get());
+  }, [cardStops, focus, items.length, layout, placePin, reduceMotion, stackHeight]);
 
   useLayoutEffect(() => place(focus.get()), [focus, place]);
-  useEffect(followScroll, [followScroll]);
+  useEffect(() => {
+    followScroll();
+    window.addEventListener("resize", followScroll);
+    return () => window.removeEventListener("resize", followScroll);
+  }, [followScroll]);
+
+  // Stopping between two cards would leave the focused one beside the pinned dot,
+  // so ease the page onto the nearest card.
+  useEffect(() => {
+    if (reduceMotion) return;
+    const settle = () => {
+      const stops = cardStops().map((stop) => stop.scroll);
+      if (window.scrollY < stops[0] || window.scrollY > stops[lastIndex]) return;
+      const offsets = stops.map((stop) => stop - window.scrollY);
+      const nearest = offsets.reduce((a, b) => (Math.abs(b) < Math.abs(a) ? b : a));
+      if (Math.abs(nearest) > 1) window.scrollBy({ top: nearest, behavior: "smooth" });
+    };
+    window.addEventListener("scrollend", settle);
+    return () => window.removeEventListener("scrollend", settle);
+  }, [cardStops, lastIndex, reduceMotion]);
+
   useMotionValueEvent(focus, "change", place);
   useMotionValueEvent(scrollY, "change", followScroll);
 
   const scrollToCard = (index: number) => {
-    window.scrollTo({ top: scrollStops()[index], behavior: reduceMotion ? "auto" : "smooth" });
+    window.scrollTo({ top: cardStops()[index].scroll, behavior: reduceMotion ? "auto" : "smooth" });
   };
 
+  // The dot can travel from the first card's middle to the last one's.
+  const pinTrack = { top: layout.imageHeight / 2, height: stackHeight - layout.imageHeight };
+
   return (
-    <ol ref={stackRef} className="relative isolate w-full" style={{ height: stackHeight }}>
-      {/* Starts at the first dot; darkest at the focused one */}
-      <span
-        ref={lineRef}
-        aria-hidden
-        className="absolute left-[3px] w-px overflow-hidden text-zinc-200 md:left-[91px]"
-        style={{ top: layout.imageHeight / 2 }}
-      >
-        <span
-          className="absolute inset-x-0 bottom-0"
-          style={{
-            height: `calc(${LINE_REACH}px + var(--below))`,
-            backgroundImage: `linear-gradient(transparent, currentColor ${LINE_REACH}px, transparent)`,
-          }}
-        />
-      </span>
+    <ol ref={stackRef} className="relative isolate w-full" style={{ height: stackHeight + captionSpace }}>
+      {/* The line sits behind the cards' dots; the pinned dot sits in front */}
+      <div aria-hidden className="pointer-events-none absolute inset-x-0 z-0" style={pinTrack}>
+        <div className="sticky top-[50vh] h-0">
+          <div
+            className="absolute left-[2.5px] w-0.5 overflow-hidden text-zinc-100 md:left-[90.5px]"
+            style={{
+              bottom: "calc(-1 * var(--pin-offset) - var(--line-below))",
+              height: "calc(var(--line-above) + var(--line-below))",
+            }}
+          >
+            <div
+              className="absolute inset-x-0 bottom-0"
+              style={{
+                height: `calc(${LINE_REACH}px + var(--line-below))`,
+                backgroundImage: `linear-gradient(transparent, currentColor ${LINE_REACH}px, transparent)`,
+              }}
+            />
+          </div>
+        </div>
+      </div>
+      <div aria-hidden className="pointer-events-none absolute inset-x-0 z-50" style={pinTrack}>
+        <div ref={pinRef} className="sticky top-[50vh] h-0">
+          <div className="absolute inset-x-0 flex translate-y-[calc(var(--pin-offset)-50%)] items-center">
+            <span className="size-[7px] rounded-full bg-zinc-500 ring-4 ring-white md:ml-[88px]" />
+            {items.map((item, index) => (
+              <span
+                key={item.id}
+                className="absolute left-0 hidden font-['Michelle',sans-serif] text-base tracking-[0.005em] text-zinc-400 md:block"
+                style={{ opacity: `var(--focus-${index})` }}
+              >
+                {item.date}
+              </span>
+            ))}
+          </div>
+        </div>
+      </div>
       {items.map((item, index) => (
         <li
           key={item.id}
@@ -186,12 +263,12 @@ export default function LoreTimeline({ items }: { items: LoreCardData[] }) {
             style={{ height: layout.imageHeight }}
           >
             {item.date !== items[index - 1]?.date && (
-              <span className="absolute left-0 hidden font-['Michelle',sans-serif] text-base tracking-[0.005em] text-zinc-400 opacity-[calc(0.5+0.5*var(--focus))] md:block">
+              <span className="absolute left-0 hidden font-['Michelle',sans-serif] text-base tracking-[0.005em] text-zinc-400 opacity-[calc(0.5-0.5*var(--focus))] md:block">
                 {item.date}
               </span>
             )}
             <span className="absolute left-0 rounded-full bg-white ring-4 ring-white md:left-[88px]">
-              <span className="block size-[7px] rounded-full bg-zinc-500 opacity-[calc(0.35+0.65*var(--focus))]" />
+              <span className="block size-[7px] rounded-full bg-zinc-500 opacity-[calc(0.35-0.35*var(--focus))]" />
             </span>
           </div>
           <LoreCard data={item} />
