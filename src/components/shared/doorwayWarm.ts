@@ -44,7 +44,7 @@ export function warmDoorwayReturn(href: string) {
     void import("../about/AboutPage");
     void import("../about/CommunityCard");
     void import("../about/ShelfSection");
-    void import("../about/LoreCard");
+    void import("../about/LoreTimeline");
     void import("../about/MediaCard");
     return;
   }

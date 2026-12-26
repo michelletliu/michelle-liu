@@ -76,7 +76,7 @@ import { ghostIconButtonClass } from "../shared/ghostIconButton";
 
 const CommunityCard = dynamic(() => import("./CommunityCard"));
 const ShelfSection = dynamic(() => import("./ShelfSection"));
-const LoreCard = dynamic(() => import("./LoreCard"));
+const LoreTimeline = dynamic(() => import("./LoreTimeline"));
 const MediaCard = dynamic(() => import("./MediaCard"));
 
 // fadeUpStyles imported from shared animations
@@ -1138,16 +1138,7 @@ export default function AboutPage() {
             {isLoading ? (
               <LoadingSpinner label="Loading..." className="py-4" />
             ) : loreItems.length > 0 ? (
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-4 md:gap-y-5 md:gap-x-6">
-                {loreItems.map((lore, index) => (
-                  <ScrollReveal key={lore.id} delay={index * 80}>
-                    <LoreCard
-                      data={lore}
-                      onClick={() => console.log("Lore clicked:", lore)}
-                    />
-                  </ScrollReveal>
-                ))}
-              </div>
+              <LoreTimeline items={loreItems} />
             ) : (
               <p className="text-zinc-400 text-sm py-4">Add lore items in Sanity Studio.</p>
             )}

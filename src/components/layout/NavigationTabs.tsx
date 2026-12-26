@@ -111,7 +111,7 @@ export default function NavigationTabs({ activeTab }: NavigationTabsProps) {
         // Warm below-fold About chunks so first paint isn't waiting on them.
         void import("../about/CommunityCard");
         void import("../about/ShelfSection");
-        void import("../about/LoreCard");
+        void import("../about/LoreTimeline");
         void import("../about/MediaCard");
       } else if (href === "/") {
         warmWorkPage();
