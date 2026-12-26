@@ -3,7 +3,7 @@
 import clsx from "clsx";
 import { ScrollReveal } from "../shared/ScrollReveal";
 import EventPolaroid from "./EventPolaroid";
-import { EVENTS, FALLBACK_PHOTOS, type LumaEvent } from "./events";
+import { EVENTS, type LumaEvent } from "./events";
 import { useEventPhotos } from "./useEventPhotos";
 
 type EventsGridProps = {
@@ -21,11 +21,7 @@ export default function EventsGrid({ events = EVENTS, limit, className }: Events
     <div className={clsx("grid w-full grid-cols-2 gap-4 md:grid-cols-3 md:gap-8", className)}>
       {events.slice(0, limit).map((event, index) => (
         <ScrollReveal key={event.slug} delay={(index % 3) * 80}>
-          <EventPolaroid
-            event={event}
-            photos={photos[event.slug] ?? FALLBACK_PHOTOS[event.slug]}
-            index={index}
-          />
+          <EventPolaroid event={event} photos={photos[event.slug]} index={index} />
         </ScrollReveal>
       ))}
     </div>
