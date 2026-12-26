@@ -1,5 +1,4 @@
 import clsx from "clsx";
-import { ArrowUpRight } from "../icons/ArrowUpRight";
 import ShimmerImage from "../shared/ShimmerImage";
 
 export type LoreCardData = {
@@ -30,7 +29,6 @@ type LoreCardProps = {
  * LoreCard - A card component for displaying stories/experiences
  * with an image, headline, date, and description.
  * Stacked on mobile, image beside text on desktop.
- * Arrow appears on hover anywhere on the card.
  * LoreTimeline sets --focus (0 to 1), --focus-row (the same in fr),
  * --card-scale and --image-opacity to fade and size it.
  * Designed for Sanity CMS integration.
@@ -75,16 +73,12 @@ export default function LoreCard({ className, data, onClick }: LoreCardProps) {
 
       {/* Caption */}
       <div className="flex w-full flex-col font-['Michelle',sans-serif] max-md:px-1 max-md:pt-2 max-md:opacity-[calc(2*var(--focus,1)-1)] text-base tracking-[0.005em] leading-tight">
-        {/* Headline with arrow right after it */}
-        <div className="flex w-fit items-center gap-1.5 md:pointer-events-auto md:opacity-[calc(0.35+0.65*var(--focus,1))]">
+        {/* Headline */}
+        <div className="w-fit md:pointer-events-auto md:opacity-[calc(0.35+0.65*var(--focus,1))]">
           <span className="text-zinc-600 text-base font-medium leading-normal md:whitespace-nowrap">
             {data.headline}
             {/* Desktop shows the date beside the timeline instead */}
             {data.date && <span className="text-zinc-400 text-base font-normal md:sr-only"> • {data.date}</span>}
-          </span>
-          {/* Arrow - hidden on mobile, hover on desktop */}
-          <span className="hidden text-zinc-700 text-sm opacity-0 transition-opacity duration-200 ease-out md:inline md:group-hover:opacity-[var(--focus,1)]">
-            <ArrowUpRight />
           </span>
         </div>
         {/* Description - collapses on desktop as focus leaves, so the headline stays centered */}

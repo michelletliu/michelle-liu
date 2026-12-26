@@ -1131,7 +1131,7 @@ export default function AboutPage() {
           </section>
 
           {/* Lore Section */}
-          <section ref={loreRef} className="flex flex-col gap-12 w-full scroll-mt-8">
+          <section ref={loreRef} className="flex flex-col gap-12 w-full scroll-mt-8 max-md:min-[22.5rem]:px-3 max-md:py-8">
             <ScrollReveal variant="fade">
               <SectionHeading title="Lore ⟡˙⋆" subtitle="Fun snippets from past lives" />
             </ScrollReveal>
