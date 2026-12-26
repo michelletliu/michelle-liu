@@ -4,15 +4,18 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { useMotionValueEvent, useReducedMotion, useScroll, useSpring } from "framer-motion";
 import LoreCard, { type LoreCardData } from "./LoreCard";
 
-/** Image height, and the clear space above and below the focused card. */
-const DESKTOP = { imageHeight: 154, spaceAbove: 20, spaceBelow: 20 };
-// Mobile leaves room under the focused card for its caption.
-const MOBILE = { imageHeight: 137, spaceAbove: 20, spaceBelow: 120 };
+type Layout = {
+  imageHeight: number;
+  /** Clear space above and below the focused card. */
+  gap: number;
+  /** Pixels that cards away from focus overlap by. */
+  overlap: number;
+  /** Height of each card's caption when it sits under the image (mobile only). */
+  captionHeights?: number[];
+};
 
-type Layout = typeof DESKTOP;
-
-/** Pixels that cards away from focus overlap by. */
-const OVERLAP = 12;
+const DESKTOP: Layout = { imageHeight: 154, gap: 32, overlap: 4 };
+const MOBILE: Layout = { imageHeight: 137, gap: 40, overlap: 12 };
 
 /** How far down the screen the list sits after jumping to Lore from the sidebar. */
 const LANDING_OFFSET = 160;
@@ -33,13 +36,14 @@ const imageOpacity = (distance: number) =>
 function cardTops(count: number, focus: number, layout: Layout) {
   const height = (index: number) => layout.imageHeight * cardScale(Math.abs(index - focus));
   const closeness = (index: number) => Math.max(0, 1 - Math.abs(index - focus));
+  const captionHeight = (index: number) => layout.captionHeights?.[index] ?? 0;
   const tops = [0];
   for (let index = 1; index < count; index++) {
     const gap =
       (height(index - 1) + height(index)) / 2 -
-      OVERLAP +
-      (layout.spaceAbove + OVERLAP) * closeness(index) +
-      (layout.spaceBelow + OVERLAP) * closeness(index - 1);
+      layout.overlap +
+      (layout.gap + layout.overlap) * closeness(index) +
+      (layout.gap + captionHeight(index - 1) + layout.overlap) * closeness(index - 1);
     tops.push(tops[index - 1] + gap);
   }
   return tops;
@@ -76,15 +80,23 @@ export default function LoreTimeline({ items }: { items: LoreCardData[] }) {
     Math.max(...items.map((_, index) => cardTops(items.length, index, layout)[lastIndex]));
 
   // On mobile the last card's caption needs room below its image too.
-  const captionSpace = layout.spaceBelow - layout.spaceAbove;
+  const captionSpace = layout.captionHeights?.[lastIndex] ?? 0;
 
-  useEffect(() => {
-    const query = window.matchMedia("(min-width: 768px)");
-    const update = () => setLayout(query.matches ? DESKTOP : MOBILE);
-    update();
-    query.addEventListener("change", update);
-    return () => query.removeEventListener("change", update);
-  }, []);
+  useLayoutEffect(() => {
+    const cards = [...(stackRef.current?.querySelectorAll("li") ?? [])];
+    const measure = () => {
+      if (window.matchMedia("(min-width: 768px)").matches) {
+        setLayout(DESKTOP);
+        return;
+      }
+      const captionHeights = cards.map((card) => card.offsetHeight - MOBILE.imageHeight);
+      setLayout({ ...MOBILE, captionHeights });
+    };
+    // Also catches captions rewrapping when the screen or font changes.
+    const observer = new ResizeObserver(measure);
+    cards.forEach((card) => observer.observe(card));
+    return () => observer.disconnect();
+  }, [items]);
 
   const place = useCallback(
     (value: number) => {
@@ -108,10 +120,11 @@ export default function LoreTimeline({ items }: { items: LoreCardData[] }) {
       const progress = value - from;
       const gapAfter = (index: number) => (index < lastIndex ? tops[index + 1] - tops[index] : 0);
       const tip = tops[from] + gapAfter(from) * progress;
-      // Below the focused dot, the line ends halfway to the next one.
+      // Below the focused dot, the line fades out halfway to the next one.
       const below = (gapAfter(from) * (1 - progress) + gapAfter(from + 1) * progress) / 2;
       line.style.transform = `translateY(${tops[0]}px)`;
       line.style.height = `${tip + below - tops[0]}px`;
+      line.style.setProperty("--fade", `${below}px`);
     },
     [items.length, lastIndex, layout, stackHeight],
   );
@@ -170,7 +183,7 @@ export default function LoreTimeline({ items }: { items: LoreCardData[] }) {
       <span
         ref={lineRef}
         aria-hidden
-        className="absolute left-[2.5px] w-0.5 bg-zinc-100 md:left-[90.5px]"
+        className="absolute left-[2.5px] w-0.5 bg-[linear-gradient(to_top,transparent,var(--color-zinc-100)_var(--fade))] md:left-[90.5px]"
         style={{ top: layout.imageHeight / 2 }}
       />
       {items.map((item, index) => (
