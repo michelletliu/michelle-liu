@@ -46,14 +46,14 @@ export default function LoreCard({ className, data, onClick }: LoreCardProps) {
   const content = (
     <>
       {/* Image */}
-      <div className="relative aspect-[373/200] w-full shrink-0 md:w-[45%] rounded-2xl sm:rounded-3xl">
+      <div className="relative aspect-[373/200] w-64 shrink-0 md:w-72 rounded-2xl sm:rounded-3xl">
         {hasImage ? (
           <ShimmerImage
             src={data.imageSrc}
             srcSet={data.imageSrcSet}
-            sizes="(min-width: 768px) 33vw, 100vw"
+            sizes="288px"
             alt={data.headline}
-            className="absolute inset-0 h-full w-full object-cover transition-transform duration-200 ease-out group-hover:scale-[0.99]"
+            className="absolute inset-0 h-full w-full object-cover transition-transform duration-200 ease-out group-hover:scale-[1.03]"
             loading="lazy"
             rounded="rounded-2xl sm:rounded-3xl"
             wrapperClassName="absolute inset-0 h-full w-full"
@@ -61,7 +61,7 @@ export default function LoreCard({ className, data, onClick }: LoreCardProps) {
         ) : (
           <div
             className={clsx(
-              "h-full w-full transition-transform duration-200 ease-out group-hover:scale-[0.99]",
+              "h-full w-full transition-transform duration-200 ease-out group-hover:scale-[1.03]",
               !bgColor && "bg-zinc-200"
             )}
             style={bgColor ? { backgroundColor: bgColor } : undefined}
@@ -71,8 +71,8 @@ export default function LoreCard({ className, data, onClick }: LoreCardProps) {
 
       {/* Caption */}
       <div className="flex w-full flex-col font-['Michelle',sans-serif] max-md:px-1 max-md:pt-2 text-base tracking-[0.005em] leading-tight">
-        {/* Headline row with arrow */}
-        <div className="flex w-full items-center justify-between">
+        {/* Headline with arrow right after it */}
+        <div className="flex items-center gap-1.5">
           <span className="text-zinc-600 text-base font-medium leading-normal">
             {data.headline}
             {/* Desktop shows the date beside the timeline instead */}
