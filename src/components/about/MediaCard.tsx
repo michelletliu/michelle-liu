@@ -193,7 +193,7 @@ export default function MediaCard({
               </p>
             )}
             {data?.quoteAuthor && (
-              <p className="font-['Michelle'] font-normal text-zinc-400">
+              <p className="font-['Michelle'] font-normal text-zinc-300">
                 {data.quoteAuthor}
               </p>
             )}
