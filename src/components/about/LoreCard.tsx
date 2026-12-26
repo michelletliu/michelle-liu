@@ -31,8 +31,8 @@ type LoreCardProps = {
  * with an image, headline, date, and description.
  * Stacked on mobile, image beside text on desktop.
  * Arrow appears on hover anywhere on the card.
- * LoreTimeline sets --focus (0 to 1), --focus-row (the same in fr) and
- * --card-scale to fade and size it.
+ * LoreTimeline sets --focus (0 to 1), --focus-row (the same in fr),
+ * --card-scale and --image-opacity to fade and size it.
  * Designed for Sanity CMS integration.
  */
 export default function LoreCard({ className, data, onClick }: LoreCardProps) {
@@ -49,7 +49,7 @@ export default function LoreCard({ className, data, onClick }: LoreCardProps) {
     <>
       {/* Image */}
       <div className="pointer-events-auto relative aspect-[373/200] w-64 shrink-0 origin-left scale-[var(--card-scale,1)] rounded-2xl bg-white shadow-[0_0_20px_8px_white] sm:rounded-3xl md:w-72">
-        <div className="h-full w-full opacity-[calc(0.35+0.65*var(--focus,1))]">
+        <div className="h-full w-full opacity-[var(--image-opacity,1)]">
           {hasImage ? (
             <ShimmerImage
               src={data.imageSrc}
@@ -83,7 +83,7 @@ export default function LoreCard({ className, data, onClick }: LoreCardProps) {
             {data.date && <span className="text-zinc-400 text-base font-normal md:sr-only"> • {data.date}</span>}
           </span>
           {/* Arrow - hidden on mobile, hover on desktop */}
-          <span className="hidden text-zinc-700 text-sm opacity-0 transition-opacity duration-200 ease-out md:inline md:group-hover:opacity-100">
+          <span className="hidden text-zinc-700 text-sm opacity-0 transition-opacity duration-200 ease-out md:inline md:group-hover:opacity-[var(--focus,1)]">
             <ArrowUpRight />
           </span>
         </div>

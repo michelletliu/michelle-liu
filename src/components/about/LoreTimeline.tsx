@@ -5,11 +5,21 @@ import { useMotionValueEvent, useReducedMotion, useScroll, useSpring } from "fra
 import LoreCard, { type LoreCardData } from "./LoreCard";
 
 /** Pixels between the tops of neighboring cards. */
-const DESKTOP = { imageHeight: 154, stacked: 122, beforeFocus: 148, afterFocus: 148 };
+const DESKTOP = { imageHeight: 154, stacked: 122, beforeFocus: 166, afterFocus: 166 };
 // Mobile leaves room under the focused card for its caption.
-const MOBILE = { imageHeight: 137, stacked: 108, beforeFocus: 130, afterFocus: 244 };
+const MOBILE = { imageHeight: 137, stacked: 108, beforeFocus: 148, afterFocus: 248 };
 
 type Layout = typeof DESKTOP;
+
+/** How far down the screen the list sits after jumping to Lore from the sidebar. */
+const LANDING_OFFSET = 160;
+
+/** Least scrolling between one card taking focus and the next. */
+const MIN_SCROLL_STEP = 60;
+
+/** The white card behind shows through more the further a card is from focus. */
+const imageOpacity = (distance: number) =>
+  distance < 1 ? 1 - 0.5 * distance : 0.5 * 0.7 ** (distance - 1);
 
 /** Top of every card when `focus` (a fractional index) is the focused one. */
 function cardTops(count: number, focus: number, layout: Layout) {
@@ -64,6 +74,7 @@ export default function LoreTimeline({ items }: { items: LoreCardData[] }) {
         card.style.zIndex = String(items.length - Math.round(distance));
         card.style.setProperty("--focus", String(closeness));
         card.style.setProperty("--focus-row", `${closeness}fr`);
+        card.style.setProperty("--image-opacity", String(imageOpacity(distance)));
         card.style.setProperty("--card-scale", String(0.88 + 0.12 * closeness));
       });
 
@@ -75,23 +86,29 @@ export default function LoreTimeline({ items }: { items: LoreCardData[] }) {
     [items.length, lastIndex, layout, stackHeight],
   );
 
-  /** Page scroll positions that focus the first and last cards. */
-  const scrollRange = useCallback(() => {
-    const top = window.scrollY + (stackRef.current?.getBoundingClientRect().top ?? 0);
+  /** For each card, the page scroll position that focuses it. */
+  const scrollStops = useCallback(() => {
+    const listTop = window.scrollY + (stackRef.current?.getBoundingClientRect().top ?? 0);
+    const landing = listTop - LANDING_OFFSET;
     const pageEnd = document.documentElement.scrollHeight - window.innerHeight;
-    const start = top - window.innerHeight * 0.4;
-    // On tall screens the page can run out before the last card gets there.
-    const end = Math.min(top + stackHeight - window.innerHeight * 0.6, pageEnd);
-    return { start, end };
-  }, [stackHeight]);
+
+    return items.map((_, index) => {
+      const cardMiddle = cardTops(items.length, index, layout)[index] + layout.imageHeight / 2;
+      const centered = listTop + cardMiddle - window.innerHeight / 2;
+      // The first cards can't center without scrolling above the heading, and on
+      // tall screens the page can end before the last ones do.
+      const earliest = landing + index * MIN_SCROLL_STEP;
+      const latest = pageEnd - (lastIndex - index) * MIN_SCROLL_STEP;
+      return Math.min(index === 0 ? landing : Math.max(centered, earliest), latest);
+    });
+  }, [items, lastIndex, layout]);
 
   const followScroll = useCallback(() => {
-    const { start, end } = scrollRange();
-    const progress = Math.min(Math.max((window.scrollY - start) / (end - start), 0), 1);
-    const index = Math.round(progress * lastIndex);
+    const distances = scrollStops().map((stop) => Math.abs(stop - window.scrollY));
+    const index = distances.indexOf(Math.min(...distances));
     if (reduceMotion) focus.jump(index);
     else focus.set(index);
-  }, [focus, lastIndex, reduceMotion, scrollRange]);
+  }, [focus, reduceMotion, scrollStops]);
 
   useLayoutEffect(() => place(focus.get()), [focus, place]);
   useEffect(followScroll, [followScroll]);
@@ -99,8 +116,7 @@ export default function LoreTimeline({ items }: { items: LoreCardData[] }) {
   useMotionValueEvent(scrollY, "change", followScroll);
 
   const scrollToCard = (index: number) => {
-    const { start, end } = scrollRange();
-    window.scrollTo({ top: start + (index / Math.max(lastIndex, 1)) * (end - start) });
+    window.scrollTo({ top: scrollStops()[index], behavior: reduceMotion ? "auto" : "smooth" });
   };
 
   return (
@@ -108,13 +124,21 @@ export default function LoreTimeline({ items }: { items: LoreCardData[] }) {
       <span
         ref={lineRef}
         aria-hidden
-        className="absolute left-[3px] h-full w-px origin-top bg-zinc-200 md:left-[91px]"
+        className="absolute left-[3px] h-full w-px origin-top bg-gradient-to-t from-zinc-400 to-transparent md:left-[91px]"
         style={{ top: layout.imageHeight / 2 }}
       />
       {items.map((item, index) => (
         <li
           key={item.id}
           className="pointer-events-none absolute inset-x-0 top-0 pl-6 will-change-transform md:pl-[124px]"
+          onClickCapture={(event) => {
+            // Only the focused card opens its link; clicking another brings it
+            // to the center. Keyboard clicks (detail 0) always open the link.
+            if (event.detail === 0 || index === Math.round(focus.get())) return;
+            event.preventDefault();
+            event.stopPropagation();
+            scrollToCard(index);
+          }}
           onFocus={(event) => {
             // Clicks focus links too; only keyboard focus should move the stack.
             if (event.target.matches(":focus-visible")) scrollToCard(index);
