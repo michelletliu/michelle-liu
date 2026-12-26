@@ -9,6 +9,8 @@
     "module": "Preserve",
     "moduleDetection": "force",
     "isolatedModules": true,
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
     "jsx": "preserve",
     "incremental": true
   },
