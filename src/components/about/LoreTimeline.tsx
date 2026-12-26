@@ -1,90 +1,148 @@
 "use client";
 
-import { useRef, useState } from "react";
-import clsx from "clsx";
-import {
-  motion,
-  useMotionValueEvent,
-  useReducedMotion,
-  useScroll,
-  useSpring,
-} from "framer-motion";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useMotionValueEvent, useReducedMotion, useScroll, useSpring } from "framer-motion";
 import LoreCard, { type LoreCardData } from "./LoreCard";
 
+/** Pixels of scrolling that move focus on by one card. */
+const SCROLL_PER_CARD = 130;
+
+/** Pixels between the tops of neighboring cards. */
+const DESKTOP = { imageHeight: 154, stacked: 36, beforeFocus: 122, afterFocus: 122 };
+// Mobile leaves room under the focused card for its caption.
+const MOBILE = { imageHeight: 137, stacked: 20, beforeFocus: 84, afterFocus: 244 };
+
+type Layout = typeof DESKTOP;
+
+/** Top of every card when `focus` (a fractional index) is the focused one. */
+function cardTops(count: number, focus: number, layout: Layout) {
+  const closeness = (index: number) => Math.max(0, 1 - Math.abs(index - focus));
+  const tops = [0];
+  for (let index = 1; index < count; index++) {
+    const gap =
+      layout.stacked +
+      (layout.beforeFocus - layout.stacked) * closeness(index) +
+      (layout.afterFocus - layout.stacked) * closeness(index - 1);
+    tops.push(tops[index - 1] + gap);
+  }
+  return tops;
+}
+
 /**
- * LoreTimeline - Vertical timeline whose line follows your scroll.
- * One card is focused at a time: the one the tip of the line has reached,
- * or the one last hovered or tabbed to. The rest sit back, smaller and faded.
+ * LoreTimeline - A stack of cards on a vertical line that stays pinned while
+ * you scroll through it. One card is focused at a time; the rest tuck behind
+ * their neighbors. One spring drives every position, size and fade.
  */
 export default function LoreTimeline({ items }: { items: LoreCardData[] }) {
-  const ref = useRef<HTMLOListElement>(null);
-  const [focusedIndex, setFocusedIndex] = useState(-1);
+  const trackRef = useRef<HTMLDivElement>(null);
+  const stackRef = useRef<HTMLOListElement>(null);
+  const lineRef = useRef<HTMLSpanElement>(null);
+  const [layout, setLayout] = useState<Layout>(DESKTOP);
   const reduceMotion = useReducedMotion();
-  const { scrollYProgress } = useScroll({
-    target: ref,
-    offset: ["start 0.6", "end 0.85"],
-  });
-  // The spring lags behind jumps, so focus still passes through cards in order.
-  const drawn = useSpring(scrollYProgress, { stiffness: 120, damping: 30, restDelta: 0.001 });
+  const { scrollY } = useScroll();
+  const focus = useSpring(0, { stiffness: 170, damping: 26, restDelta: 0.001 });
 
-  useMotionValueEvent(drawn, "change", (value) => {
-    const list = ref.current;
-    if (!list) return;
-    const tip = value * list.offsetHeight;
-    const reached = Array.from(list.querySelectorAll("li")).filter(
-      (element) => tip > element.offsetTop,
-    );
-    setFocusedIndex(reached.length - 1);
+  const lastIndex = items.length - 1;
+  const lastTop = cardTops(items.length, Math.min(1, lastIndex), layout)[lastIndex];
+  const stackHeight = lastTop + layout.imageHeight;
+
+  useEffect(() => {
+    const query = window.matchMedia("(min-width: 768px)");
+    const update = () => setLayout(query.matches ? DESKTOP : MOBILE);
+    update();
+    query.addEventListener("change", update);
+    return () => query.removeEventListener("change", update);
+  }, []);
+
+  const place = useCallback(
+    (value: number) => {
+      const stack = stackRef.current;
+      const line = lineRef.current;
+      if (!stack || !line) return;
+
+      const tops = cardTops(items.length, value, layout);
+      stack.querySelectorAll("li").forEach((card, index) => {
+        const distance = Math.abs(index - value);
+        const closeness = Math.max(0, 1 - distance);
+        const scale = 1 - 0.12 * Math.min(distance, 1) - 0.025 * Math.max(distance - 1, 0);
+        card.style.transform = `translate3d(0, ${tops[index]}px, 0)`;
+        card.style.zIndex = String(items.length - Math.round(distance));
+        card.style.setProperty("--focus", String(closeness));
+        card.style.setProperty("--focus-row", `${closeness}fr`);
+        card.style.setProperty("--card-scale", String(scale));
+      });
+
+      const from = Math.min(Math.max(Math.floor(value), 0), lastIndex);
+      const to = Math.min(from + 1, lastIndex);
+      const tip = tops[from] + (tops[to] - tops[from]) * (value - from);
+      line.style.transform = `scaleY(${tip / stackHeight})`;
+    },
+    [items.length, lastIndex, layout, stackHeight],
+  );
+
+  useLayoutEffect(() => place(focus.get()), [focus, place]);
+  useMotionValueEvent(focus, "change", place);
+
+  useMotionValueEvent(scrollY, "change", () => {
+    const track = trackRef.current;
+    const stack = stackRef.current;
+    if (!track || !stack) return;
+    // How far the pinned stack has traveled down its track.
+    const traveled = stack.getBoundingClientRect().top - track.getBoundingClientRect().top;
+    const index = Math.min(Math.max(Math.round(traveled / SCROLL_PER_CARD), 0), lastIndex);
+    if (reduceMotion) focus.jump(index);
+    else focus.set(index);
   });
+
+  const scrollToCard = (index: number) => {
+    const track = trackRef.current;
+    if (!track) return;
+    const pinnedTop = (window.innerHeight - stackHeight) / 2;
+    window.scrollTo({
+      top: window.scrollY + track.getBoundingClientRect().top - pinnedTop + index * SCROLL_PER_CARD,
+    });
+  };
 
   return (
-    <ol ref={ref} className="relative flex w-full flex-col gap-8 md:gap-10">
-      <motion.span
-        aria-hidden
-        className="absolute left-[3px] top-2 bottom-0 w-px origin-top bg-gradient-to-b from-zinc-200 from-85% to-transparent md:left-[115px]"
-        style={{ scaleY: reduceMotion ? 1 : drawn }}
-      />
-      {items.map((item, index) => {
-        const focused = index === focusedIndex;
-        const fade = clsx(
-          "transition-[opacity,scale] duration-500 ease-out motion-reduce:scale-100 motion-reduce:opacity-100 motion-reduce:transition-none",
-          !focused && "opacity-30",
-        );
-
-        return (
-          <li key={item.id} className="relative pl-6 md:pl-[148px]">
-            {item.date !== items[index - 1]?.date && (
-              <span
-                aria-hidden
-                className={clsx(
-                  fade,
-                  "absolute left-0 top-0 hidden font-['Michelle',sans-serif] text-base leading-normal tracking-[0.005em] text-zinc-400 md:block",
-                )}
-              >
-                {item.date}
-              </span>
-            )}
-            <span
-              aria-hidden
-              className={clsx(
-                "absolute left-0 top-2 size-[7px] rounded-full ring-4 ring-white transition-colors duration-500 md:left-28",
-                focused ? "bg-zinc-500" : "bg-zinc-200",
-              )}
-            />
+    <div ref={trackRef} style={{ height: stackHeight + lastIndex * SCROLL_PER_CARD }}>
+      <ol
+        ref={stackRef}
+        className="sticky isolate w-full"
+        style={{ height: stackHeight, top: `calc((100vh - ${stackHeight}px) / 2)` }}
+      >
+        <span
+          ref={lineRef}
+          aria-hidden
+          className="absolute left-[3px] h-full w-px origin-top bg-zinc-200 md:left-[91px]"
+          style={{ top: layout.imageHeight / 2 }}
+        />
+        {items.map((item, index) => (
+          <li
+            key={item.id}
+            className="pointer-events-none absolute inset-x-0 top-0 pl-6 will-change-transform md:pl-[124px]"
+            onFocus={(event) => {
+              // Clicks focus links too; only keyboard focus should move the stack.
+              if (event.target.matches(":focus-visible")) scrollToCard(index);
+            }}
+          >
             <div
-              className={clsx(fade, "w-fit origin-top-left", !focused && "scale-[0.85]")}
-              onFocus={() => setFocusedIndex(index)}
-              onPointerMove={(event) => {
-                // Browsers also fire this when the page scrolls under a still cursor.
-                const moved = event.movementX !== 0 || event.movementY !== 0;
-                if (event.pointerType === "mouse" && moved) setFocusedIndex(index);
-              }}
+              aria-hidden
+              className="absolute inset-x-0 top-0 flex items-center"
+              style={{ height: layout.imageHeight }}
             >
-              <LoreCard data={item} />
+              {item.date !== items[index - 1]?.date && (
+                <span className="absolute left-0 hidden font-['Michelle',sans-serif] text-base tracking-[0.005em] text-zinc-400 opacity-[calc(0.5+0.5*var(--focus))] md:block">
+                  {item.date}
+                </span>
+              )}
+              <span className="absolute left-0 rounded-full bg-white ring-4 ring-white md:left-[88px]">
+                <span className="block size-[7px] rounded-full bg-zinc-500 opacity-[calc(0.35+0.65*var(--focus))]" />
+              </span>
             </div>
+            <LoreCard data={item} />
           </li>
-        );
-      })}
-    </ol>
+        ))}
+      </ol>
+    </div>
   );
 }
