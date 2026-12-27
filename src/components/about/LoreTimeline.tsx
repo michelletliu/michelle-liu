@@ -21,8 +21,8 @@ const textOpacity = (distance: number) => Math.max(0.35, imageOpacity(distance))
  * time; the rest are smaller and faded. Cards never change position, so the
  * only movement besides the scroll is the focused card growing in place.
  *
- * Each date has one dot, beside its first card. Both stick near the top of the
- * screen while that date's cards scroll past, until the next date pushes them off.
+ * Each card has a dot, and each date shows once, beside its first card. Both
+ * stick near the top of the screen until the next dot or date pushes them off.
  */
 export default function LoreTimeline({ items }: { items: LoreCardData[] }) {
   const listRef = useRef<HTMLOListElement>(null);
@@ -132,10 +132,9 @@ export default function LoreTimeline({ items }: { items: LoreCardData[] }) {
             {/* The bottom padding keeps space between a stuck date and the next */}
             <div className="sticky top-8 pb-4">
               <div className="flex h-6 items-center">
-                <span data-date className="absolute left-0 hidden whitespace-nowrap font-['Michelle',sans-serif] text-base tracking-[0.005em] text-zinc-400 md:block">
+                <span data-date className="hidden whitespace-nowrap font-['Michelle',sans-serif] text-base tracking-[0.005em] text-zinc-400 md:block">
                   {group[0].item.date}
                 </span>
-                <span className="size-[7px] rounded-full bg-zinc-200 ring-4 ring-white md:ml-[88px]" />
               </div>
             </div>
           </div>
@@ -143,7 +142,7 @@ export default function LoreTimeline({ items }: { items: LoreCardData[] }) {
             <div
               key={item.id}
               data-card
-              className="pointer-events-none pb-10 pl-6 min-[22.5rem]:pl-10 md:pb-7 md:pl-[124px] md:group-last/date:last:pb-0"
+              className="group/card pointer-events-none relative pb-10 pl-6 min-[22.5rem]:pl-10 md:pb-7 md:pl-[124px] md:group-last/date:last:pb-0"
               onClickCapture={(event) => {
                 // Only the focused card opens its link; clicking another brings it
                 // to the top. Keyboard clicks (detail 0) always open the link.
@@ -157,6 +156,17 @@ export default function LoreTimeline({ items }: { items: LoreCardData[] }) {
                 if (event.target.matches(":focus-visible")) scrollToCard(index);
               }}
             >
+              {/* Reaches down to the next card's dot */}
+              <div
+                aria-hidden
+                className="absolute left-0 top-[var(--dot-top)] z-10 h-full group-last/date:group-last/card:bottom-0 group-last/date:group-last/card:h-auto md:left-[88px]"
+              >
+                <div className="sticky top-8 pb-4">
+                  <div className="flex h-6 items-center">
+                    <span data-dot className="size-[7px] rounded-full bg-zinc-200 ring-4 ring-white" />
+                  </div>
+                </div>
+              </div>
               <LoreCard data={item} />
             </div>
           ))}
