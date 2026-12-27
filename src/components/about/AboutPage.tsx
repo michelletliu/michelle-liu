@@ -76,7 +76,7 @@ import { ghostIconButtonClass } from "../shared/ghostIconButton";
 
 const CommunityCard = dynamic(() => import("./CommunityCard"));
 const ShelfSection = dynamic(() => import("./ShelfSection"));
-const LoreCard = dynamic(() => import("./LoreCard"));
+const LoreTimeline = dynamic(() => import("./LoreTimeline"));
 const MediaCard = dynamic(() => import("./MediaCard"));
 
 // fadeUpStyles imported from shared animations
@@ -1131,23 +1131,14 @@ export default function AboutPage() {
           </section>
 
           {/* Lore Section */}
-          <section ref={loreRef} className="flex flex-col gap-12 w-full scroll-mt-8">
+          <section ref={loreRef} className="flex flex-col gap-12 w-full scroll-mt-8 max-md:min-[22.5rem]:px-3 max-md:py-8">
             <ScrollReveal variant="fade">
               <SectionHeading title="Lore ⟡˙⋆" subtitle="Fun snippets from past lives" />
             </ScrollReveal>
             {isLoading ? (
               <LoadingSpinner label="Loading..." className="py-4" />
             ) : loreItems.length > 0 ? (
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-4 md:gap-y-5 md:gap-x-6">
-                {loreItems.map((lore, index) => (
-                  <ScrollReveal key={lore.id} delay={index * 80}>
-                    <LoreCard
-                      data={lore}
-                      onClick={() => console.log("Lore clicked:", lore)}
-                    />
-                  </ScrollReveal>
-                ))}
-              </div>
+              <LoreTimeline items={loreItems} />
             ) : (
               <p className="text-zinc-400 text-sm py-4">Add lore items in Sanity Studio.</p>
             )}
