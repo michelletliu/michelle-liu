@@ -58,6 +58,7 @@ function transformShelfBook(item: ShelfBookData): Book {
     rating: item.rating || 0,
     year: item.year,
     isFavorite: item.isLibraryFavorite || false,
+    isYearFavorite: item.isYearFavorite || false,
     goodreadsUrl: item.goodreadsUrl,
     review: item.review,
     dateRead: item.dateRead,
@@ -472,7 +473,7 @@ export default function LibraryPage({
               className="library-book-grid grid grid-cols-4 gap-x-8 gap-y-2 md:grid-cols-[repeat(4,auto)] md:gap-x-0 md:gap-y-8 md:justify-between lg:grid-cols-[repeat(5,auto)] xl:grid-cols-[repeat(6,auto)] w-full"
             >
               {filteredBooks.map((book) => (
-                <BookCard key={book.id} book={book} onClick={() => {
+                <BookCard key={book.id} book={book} showYearFavorite={activeFilter === book.year} onClick={() => {
                   if (posthogEnabled) {
                     posthog.capture("book_viewed", {
                       book_title: book.title,

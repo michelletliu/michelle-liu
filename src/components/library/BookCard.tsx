@@ -4,10 +4,12 @@ import ShimmerImage from "../shared/ShimmerImage";
 
 interface BookCardProps {
   book: Book;
+  /** Star books marked as a favorite of their year (year shelves only) */
+  showYearFavorite?: boolean;
   onClick: () => void;
 }
 
-export function BookCard({ book, onClick }: BookCardProps) {
+export function BookCard({ book, showYearFavorite = false, onClick }: BookCardProps) {
   return (
     <button
       onClick={onClick}
@@ -24,6 +26,17 @@ export function BookCard({ book, onClick }: BookCardProps) {
           src={book.coverImage}
         />
       </div>
+
+      {/* Favorite of the year - gives way to the title on hover */}
+      {showYearFavorite && book.isYearFavorite && (
+        <span
+          role="img"
+          aria-label={`Favorite of ${book.year}`}
+          className="absolute top-[77%] md:top-[230px] lg:top-[255px] left-1/2 -translate-x-1/2 font-['Michelle',sans-serif] leading-none text-base md:text-lg text-zinc-500 pointer-events-none transition-opacity duration-[400ms] ease-out md:group-hover:opacity-0"
+        >
+          ★
+        </span>
+      )}
 
       {/* Text content - appears on hover, centered with cover (desktop only) */}
       <div className="absolute top-[225px] lg:top-[250px] left-1/2 -translate-x-1/2 w-[150px] lg:w-[160px] hidden md:flex flex-col items-center text-center opacity-0 transition-opacity duration-[400ms] ease-out group-hover:opacity-100">
