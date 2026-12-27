@@ -439,7 +439,7 @@ export default function LibraryPage({
                 onClick={() => setShowTopOnly(!showTopOnly)}
                 className={`cursor-pointer whitespace-nowrap px-3 py-1.5 font-['Michelle',sans-serif] text-base font-medium tracking-[0.01em] transition-colors duration-200 ${showTopOnly ? "text-zinc-900" : "text-zinc-500"}`}
               >
-                top picks
+                ★ top picks
               </button>
             )}
             </div>
