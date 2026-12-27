@@ -127,6 +127,7 @@ export default function LibraryPage({
   const [activeFilter, setActiveFilter] = useState<string>(() =>
     initialShelf(searchParams.get("shelf")),
   );
+  const [showTopOnly, setShowTopOnly] = useState(false);
   const [showAddBookModal, setShowAddBookModal] = useState(false);
   const [isExiting, setIsExiting] = useState(false);
   const [isEntering, setIsEntering] = useState(true);
@@ -284,7 +285,9 @@ export default function LibraryPage({
     window.history.replaceState(null, "", url);
   }, [activeFilter, isLoading, filterOptions, location.pathname, searchParams]);
 
-  const filteredBooks = booksForShelf(books, activeFilter);
+  const shelfBooks = booksForShelf(books, activeFilter);
+  const topBooks = shelfBooks.filter((book) => book.isYearFavorite && book.year === activeFilter);
+  const filteredBooks = showTopOnly ? topBooks : shelfBooks;
 
   // Backward compatibility for old ?book=<id> links: resolve and redirect to slug path
   useEffect(() => {
@@ -416,6 +419,7 @@ export default function LibraryPage({
             <p className="font-['SF_Pro:Regular',sans-serif] font-normal leading-normal relative shrink-0 text-3xl text-zinc-900" style={{ fontVariationSettings: "'wdth' 100" }}>
               library
             </p>
+            <div className="flex items-center gap-2">
             <FilterDropdown
                 options={filterOptions}
                 activeValue={activeFilter}
@@ -424,8 +428,23 @@ export default function LibraryPage({
                     posthog.capture("book_filter_changed", { filter: value });
                   }
                   setActiveFilter(value);
+                  setShowTopOnly(false);
                 }}
               />
+            {topBooks.length > 0 && (
+              <button
+                type="button"
+                aria-pressed={showTopOnly}
+                aria-label={`Top books of ${activeFilter}`}
+                onClick={() => setShowTopOnly(!showTopOnly)}
+                className={`filter-dropdown-trigger transition-opacity duration-200 ${showTopOnly ? "" : "opacity-50 hover:opacity-100"}`}
+              >
+                <span className="filter-dropdown-trigger-label">
+                  top<span className="filter-dropdown-trigger-count"> {topBooks.length}</span>
+                </span>
+              </button>
+            )}
+            </div>
           </div>
           
           {/* Plus button and modal container */}
@@ -473,7 +492,7 @@ export default function LibraryPage({
               className="library-book-grid grid grid-cols-4 gap-x-8 gap-y-2 md:grid-cols-[repeat(4,auto)] md:gap-x-0 md:gap-y-8 md:justify-between lg:grid-cols-[repeat(5,auto)] xl:grid-cols-[repeat(6,auto)] w-full"
             >
               {filteredBooks.map((book) => (
-                <BookCard key={book.id} book={book} showYearFavorite={activeFilter === book.year} onClick={() => {
+                <BookCard key={book.id} book={book} onClick={() => {
                   if (posthogEnabled) {
                     posthog.capture("book_viewed", {
                       book_title: book.title,
