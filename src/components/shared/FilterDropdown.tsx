@@ -151,7 +151,7 @@ export function FilterDropdown({
           }
           setOpen(!open);
         }}
-        className="filter-dropdown-trigger"
+        className="filter-dropdown-trigger gap-1"
       >
         <span className="filter-dropdown-trigger-label">
           {activeOption?.label ?? activeValue}
@@ -161,7 +161,7 @@ export function FilterDropdown({
         </span>
         <Chevron
           direction="down"
-          size={iconSize("md")}
+          size={iconSize("sm")}
           className={clsx(
             "filter-dropdown-chevron",
             open && "open",

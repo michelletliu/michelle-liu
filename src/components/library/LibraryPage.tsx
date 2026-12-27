@@ -450,7 +450,7 @@ export default function LibraryPage({
                 onClick={toggleTopOnly}
                 className={`cursor-pointer whitespace-nowrap px-3 py-1.5 font-['Michelle',sans-serif] text-base font-medium tracking-[0.01em] transition-colors duration-200 ${showTopOnly ? "text-zinc-900" : "text-zinc-400 hover:text-zinc-600"}`}
               >
-                top picks <span className="relative -top-px ml-1.5 text-[0.8em]">★</span>
+                top picks <span className="relative -top-px ml-0.75 text-[0.8em]">★</span>
               </button>
             )}
             </div>

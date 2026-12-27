@@ -503,7 +503,6 @@
     flex-shrink: 0;
     cursor: pointer;
     align-items: center;
-    gap: 0.375rem;
     border-radius: 9999px;
     background-color: rgb(113 113 122 / 0.1);
     padding: 0.375rem 0.75rem;
