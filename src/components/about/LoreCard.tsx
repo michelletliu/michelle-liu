@@ -30,7 +30,7 @@ type LoreCardProps = {
  * with an image, headline, date, and description.
  * Stacked on mobile, image beside text on desktop.
  * LoreTimeline sets --focus (0 to 1), --focus-row (the same in fr),
- * --card-scale and --image-opacity to fade and size it.
+ * --card-scale, --image-opacity and --title-opacity to fade and size it.
  * Designed for Sanity CMS integration.
  */
 export default function LoreCard({ className, data, onClick }: LoreCardProps) {
@@ -74,7 +74,7 @@ export default function LoreCard({ className, data, onClick }: LoreCardProps) {
       {/* Caption */}
       <div className="flex w-full flex-col font-['Michelle',sans-serif] max-md:px-1 max-md:pt-2 max-md:opacity-[calc(2*var(--focus,1)-1)] text-base tracking-[0.005em] leading-tight">
         {/* Headline */}
-        <div className="w-fit md:pointer-events-auto md:opacity-[calc(0.35+0.65*var(--focus,1))]">
+        <div className="w-fit md:pointer-events-auto md:opacity-[var(--title-opacity,1)]">
           <span className="text-zinc-600 text-base font-medium leading-normal md:whitespace-nowrap">
             {data.headline}
             {/* Desktop shows the date beside the timeline instead */}

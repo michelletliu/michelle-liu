@@ -20,8 +20,8 @@ const MOBILE: Layout = { imageHeight: 137, gap: 40, overlap: 12 };
 /** Height of a date's row, which is centered on its card. */
 const DATE_HEIGHT = 24;
 
-/** How far down the screen the list sits after jumping to Lore from the sidebar. */
-const LANDING_OFFSET = 160;
+/** How far down the screen the focused card sits, leaving room for the one before it. */
+const FOCUS_OFFSET = 160;
 
 /** Least scrolling between one card taking focus and the next. */
 const MIN_SCROLL_STEP = 60;
@@ -33,7 +33,9 @@ const SETTLE_DELAY = 100;
 const cardScale = (distance: number) =>
   distance < 1 ? 1 - 0.12 * distance : Math.max(0.5, 0.88 * 0.87 ** (distance - 1));
 const imageOpacity = (distance: number) =>
-  distance < 1 ? 1 - 0.65 * distance : Math.max(0.04, 0.35 * 0.5 ** (distance - 1));
+  distance < 1 ? 1 - 0.55 * distance : Math.max(0.04, 0.45 * 0.4 ** (distance - 1));
+
+const titleOpacity = (distance: number) => Math.max(0.35, imageOpacity(distance));
 
 /** Top of every card when `focus` (a fractional index) is the focused one. */
 function cardTops(count: number, focus: number, layout: Layout) {
@@ -124,6 +126,7 @@ export default function LoreTimeline({ items }: { items: LoreCardData[] }) {
         card.style.setProperty("--focus", String(closeness));
         card.style.setProperty("--focus-row", `${closeness}fr`);
         card.style.setProperty("--image-opacity", String(imageOpacity(distance)));
+        card.style.setProperty("--title-opacity", String(titleOpacity(distance)));
         card.style.setProperty("--card-scale", String(cardScale(distance)));
       });
 
@@ -155,17 +158,13 @@ export default function LoreTimeline({ items }: { items: LoreCardData[] }) {
   /** For each card, the page scroll position that focuses it. */
   const scrollStops = useCallback(() => {
     const listTop = window.scrollY + (stackRef.current?.getBoundingClientRect().top ?? 0);
-    const landing = listTop - LANDING_OFFSET;
     const pageEnd = document.documentElement.scrollHeight - window.innerHeight;
 
     return items.map((_, index) => {
       const top = placedTops(items.length, index, layout, stackHeight)[index];
-      const centered = listTop + top + layout.imageHeight / 2 - window.innerHeight / 2;
-      // The first cards can't center without scrolling above the heading, and on
-      // tall screens the page can end before the last ones do.
-      const earliest = landing + index * MIN_SCROLL_STEP;
+      // The page can end before the last cards reach that spot.
       const latest = pageEnd - (lastIndex - index) * MIN_SCROLL_STEP;
-      return Math.min(index === 0 ? landing : Math.max(centered, earliest), latest);
+      return Math.min(listTop + top - FOCUS_OFFSET, latest);
     });
   }, [items, lastIndex, layout, stackHeight]);
 
@@ -228,7 +227,7 @@ export default function LoreTimeline({ items }: { items: LoreCardData[] }) {
           className="pointer-events-none absolute inset-x-0 top-0 pl-6 min-[22.5rem]:pl-10 will-change-transform md:pl-[124px]"
           onClickCapture={(event) => {
             // Only the focused card opens its link; clicking another brings it
-            // to the center. Keyboard clicks (detail 0) always open the link.
+            // to the top. Keyboard clicks (detail 0) always open the link.
             if (event.detail === 0 || index === Math.round(focus.get())) return;
             event.preventDefault();
             event.stopPropagation();
