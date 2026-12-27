@@ -13,7 +13,7 @@ import { BookDetailModal } from "./BookDetailModal";
 import { AddBookModal } from "./AddBookModal";
 import { PlusIcon } from "./icons";
 import type { Book, ShelfBookData } from "./types";
-import { booksForShelf } from "./sortBooks";
+import { booksForShelf, initialShelf } from "./sortBooks";
 import imgLogo from '../../assets/logo.png';
 import InfoButton from '../shared/InfoButton';
 import { useExperimentProject } from '../../hooks/useExperimentProject';
@@ -123,7 +123,9 @@ export default function LibraryPage({
   const projectInfo = useExperimentProject('library', DEFAULT_LIBRARY_PROJECT);
   const [books, setBooks] = useState<Book[]>([]);
   const [filterOptions, setFilterOptions] = useState<FilterDropdownOption[]>([{ value: 'favorites', label: 'favorites' }]);
-  const [activeFilter, setActiveFilter] = useState<string>("favorites");
+  const [activeFilter, setActiveFilter] = useState<string>(() =>
+    initialShelf(searchParams.get("shelf")),
+  );
   const [showAddBookModal, setShowAddBookModal] = useState(false);
   const [isExiting, setIsExiting] = useState(false);
   const [isEntering, setIsEntering] = useState(true);
@@ -256,6 +258,10 @@ export default function LibraryPage({
           : null) ?? searchParams.get("shelf");
       if (shelf && filterOptions.some((option) => option.value === shelf)) {
         setActiveFilter(shelf);
+        return;
+      }
+      if (!filterOptions.some((option) => option.value === activeFilter)) {
+        setActiveFilter("favorites");
         return;
       }
     }

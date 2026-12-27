@@ -1,5 +1,10 @@
 import type { Book } from "./types";
 
+/** Shelf to show before the real options load; ignores implausible ?shelf= values. */
+export function initialShelf(param: string | null): string {
+  return param && /^(all|\d{4})$/.test(param) ? param : "favorites";
+}
+
 export function booksForShelf(books: Book[], shelf: string): Book[] {
   if (shelf === "all") return books;
   if (shelf === "favorites") return books.filter((book) => book.isFavorite);

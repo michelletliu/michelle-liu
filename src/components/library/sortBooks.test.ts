@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { Book } from "./types.ts";
-import { booksForShelf } from "./sortBooks.ts";
+import { booksForShelf, initialShelf } from "./sortBooks.ts";
 
 const book = (
   id: string,
@@ -55,5 +55,18 @@ describe("booksForShelf", () => {
       booksForShelf(tied, "2026").map(({ id }) => id),
       ["first", "second"],
     );
+  });
+});
+
+describe("initialShelf", () => {
+  it("uses the linked shelf before books load", () => {
+    assert.equal(initialShelf("2026"), "2026");
+    assert.equal(initialShelf("all"), "all");
+  });
+
+  it("falls back to favorites for missing or implausible values", () => {
+    assert.equal(initialShelf(null), "favorites");
+    assert.equal(initialShelf(""), "favorites");
+    assert.equal(initialShelf("nope"), "favorites");
   });
 });
