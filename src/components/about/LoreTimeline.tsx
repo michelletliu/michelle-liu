@@ -1,24 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { useMotionValueEvent, useReducedMotion, useScroll, useSpring } from "framer-motion";
 import LoreCard, { type LoreCardData } from "./LoreCard";
-
-type Layout = {
-  imageHeight: number;
-  /** Clear space above and below the focused card. */
-  gap: number;
-  /** Pixels that cards away from focus overlap by. */
-  overlap: number;
-  /** Height of each card's caption when it sits under the image (mobile only). */
-  captionHeights?: number[];
-};
-
-const DESKTOP: Layout = { imageHeight: 154, gap: 32, overlap: 4 };
-const MOBILE: Layout = { imageHeight: 137, gap: 40, overlap: 12 };
-
-/** Height of a date's row, which is centered on its card. */
-const DATE_HEIGHT = 24;
 
 /** How far down the screen the focused card sits, leaving room for the one before it. */
 const FOCUS_OFFSET = 160;
@@ -26,173 +10,101 @@ const FOCUS_OFFSET = 160;
 /** Least scrolling between one card taking focus and the next. */
 const MIN_SCROLL_STEP = 60;
 
-/** Once scrolling pauses this long (ms), the nearest card takes full focus. */
-const SETTLE_DELAY = 100;
-
-/** Cards shrink, and fade to the white behind them, with each step from focus. */
-const cardScale = (distance: number) =>
-  distance < 1 ? 1 - 0.12 * distance : Math.max(0.5, 0.88 * 0.87 ** (distance - 1));
+/** Cards shrink and fade a little with each step from focus. */
+const cardScale = (distance: number) => Math.max(0.8, 1 - 0.07 * distance);
 const imageOpacity = (distance: number) =>
-  distance < 1 ? 1 - 0.55 * distance : Math.max(0.04, 0.45 * 0.4 ** (distance - 1));
-
-const titleOpacity = (distance: number) => Math.max(0.35, imageOpacity(distance));
-
-/** Top of every card when `focus` (a fractional index) is the focused one. */
-function cardTops(count: number, focus: number, layout: Layout) {
-  const height = (index: number) => layout.imageHeight * cardScale(Math.abs(index - focus));
-  const closeness = (index: number) => Math.max(0, 1 - Math.abs(index - focus));
-  const captionHeight = (index: number) => layout.captionHeights?.[index] ?? 0;
-  const tops = [0];
-  for (let index = 1; index < count; index++) {
-    const gap =
-      (height(index - 1) + height(index)) / 2 -
-      layout.overlap +
-      (layout.gap + layout.overlap) * closeness(index) +
-      (layout.gap + captionHeight(index - 1) + layout.overlap) * closeness(index - 1);
-    tops.push(tops[index - 1] + gap);
-  }
-  return tops;
-}
+  distance < 1 ? 1 - 0.55 * distance : Math.max(0.12, 0.45 * 0.55 ** (distance - 1));
+const textOpacity = (distance: number) => Math.max(0.35, imageOpacity(distance));
 
 /**
- * Like cardTops, but slides the list down inside `listHeight` as focus nears
- * the end, so the last card always finishes at the bottom.
- */
-function placedTops(count: number, focus: number, layout: Layout, listHeight: number) {
-  const tops = cardTops(count, focus, layout);
-  const slack = listHeight - layout.imageHeight - tops[count - 1];
-  const shift = slack * (focus / Math.max(count - 1, 1));
-  return tops.map((top) => top + shift);
-}
-
-/**
- * LoreTimeline - Lightly overlapping cards along a vertical line. Scrolling
- * focuses one card at a time; the rest sit back behind it, smaller and faded.
- * One spring drives every position, size and fade.
+ * LoreTimeline - Cards along a vertical line. Scrolling focuses one card at a
+ * time; the rest are smaller and faded. Cards never change position, so the
+ * only movement besides the scroll is the focused card growing in place.
  *
  * Each date has one dot, beside its first card. Both stick near the top of the
  * screen while that date's cards scroll past, until the next date pushes them off.
  */
 export default function LoreTimeline({ items }: { items: LoreCardData[] }) {
-  const stackRef = useRef<HTMLOListElement>(null);
+  const listRef = useRef<HTMLOListElement>(null);
   const lineRef = useRef<HTMLSpanElement>(null);
-  const settleTimer = useRef<number>(undefined);
-  const [layout, setLayout] = useState<Layout>(DESKTOP);
   const reduceMotion = useReducedMotion();
   const { scrollY } = useScroll();
-  const focus = useSpring(0, { stiffness: 400, damping: 40, restDelta: 0.001 });
+  const focus = useSpring(0, { stiffness: 220, damping: 32, restDelta: 0.001 });
 
   const lastIndex = items.length - 1;
-  /** Index of the first card for each date. */
-  const dateStarts = useMemo(
-    () => items.flatMap((item, index) => (index === 0 || item.date !== items[index - 1].date ? [index] : [])),
-    [items],
-  );
-  const stackHeight =
-    layout.imageHeight +
-    Math.max(...items.map((_, index) => cardTops(items.length, index, layout)[lastIndex]));
-
-  // On mobile the last card's caption needs room below its image too.
-  const captionSpace = layout.captionHeights?.[lastIndex] ?? 0;
-
-  useLayoutEffect(() => {
-    const cards = [...(stackRef.current?.querySelectorAll("li") ?? [])];
-    const measure = () => {
-      if (window.matchMedia("(min-width: 768px)").matches) {
-        setLayout(DESKTOP);
-        return;
-      }
-      const captionHeights = cards.map((card) => card.offsetHeight - MOBILE.imageHeight);
-      setLayout({ ...MOBILE, captionHeights });
-    };
-    // Also catches captions rewrapping when the screen or font changes.
-    const observer = new ResizeObserver(measure);
-    cards.forEach((card) => observer.observe(card));
-    return () => observer.disconnect();
+  /** Consecutive cards that share a date, with each card's index in the list. */
+  const dateGroups = useMemo(() => {
+    const groups: { item: LoreCardData; index: number }[][] = [];
+    items.forEach((item, index) => {
+      if (index > 0 && item.date === items[index - 1].date) groups[groups.length - 1].push({ item, index });
+      else groups.push([{ item, index }]);
+    });
+    return groups;
   }, [items]);
 
-  const place = useCallback(
+  const getCards = () => [...(listRef.current?.querySelectorAll<HTMLElement>("[data-card]") ?? [])];
+
+  const paint = useCallback(
     (value: number) => {
-      const stack = stackRef.current;
+      const list = listRef.current;
       const line = lineRef.current;
-      if (!stack || !line) return;
+      if (!list || !line) return;
 
-      const tops = placedTops(items.length, value, layout, stackHeight);
-      stack.querySelectorAll("li").forEach((card, index) => {
+      const cards = getCards();
+      const listTop = list.getBoundingClientRect().top;
+      const tops = cards.map((card) => card.getBoundingClientRect().top - listTop);
+
+      cards.forEach((card, index) => {
         const distance = Math.abs(index - value);
-        const closeness = Math.max(0, 1 - distance);
-        card.style.transform = `translate3d(0, ${tops[index]}px, 0)`;
-        card.style.zIndex = String(items.length - Math.round(distance));
-        card.style.setProperty("--focus", String(closeness));
-        card.style.setProperty("--focus-row", `${closeness}fr`);
-        card.style.setProperty("--image-opacity", String(imageOpacity(distance)));
-        card.style.setProperty("--title-opacity", String(titleOpacity(distance)));
         card.style.setProperty("--card-scale", String(cardScale(distance)));
+        card.style.setProperty("--image-opacity", String(imageOpacity(distance)));
+        card.style.setProperty("--text-opacity", String(textOpacity(distance)));
       });
 
-      // Dates use real layout, not transforms, so that CSS sticky follows them.
-      stack.querySelectorAll<HTMLElement>("[data-date]").forEach((date, index) => {
-        const first = dateStarts[index];
-        const next = dateStarts[index + 1] ?? items.length;
-        const end = next < items.length ? tops[next] : tops[lastIndex] + layout.imageHeight / 2;
-        const isFocused = value > first - 1 && value < next;
-        const closeness = isFocused ? Math.min(1, value - first + 1, next - value) : 0;
-        date.style.top = `${tops[first] + (layout.imageHeight - DATE_HEIGHT) / 2}px`;
-        date.style.height = `${end - tops[first]}px`;
-        date.style.setProperty("--focus", String(closeness));
+      list.querySelectorAll<HTMLElement>("[data-date]").forEach((date, index) => {
+        const distances = dateGroups[index].map((card) => Math.abs(card.index - value));
+        const closeness = Math.max(0, 1 - Math.min(...distances));
+        date.style.opacity = String(0.5 + 0.5 * closeness);
       });
 
+      // Below the focused dot, the line fades out halfway to the next one.
       const from = Math.min(Math.max(Math.floor(value), 0), lastIndex);
       const progress = value - from;
       const gapAfter = (index: number) => (index < lastIndex ? tops[index + 1] - tops[index] : 0);
-      const tip = tops[from] + gapAfter(from) * progress;
-      // Below the focused dot, the line fades out halfway to the next one.
       const below = (gapAfter(from) * (1 - progress) + gapAfter(from + 1) * progress) / 2;
-      line.style.transform = `translateY(${tops[0]}px)`;
-      line.style.height = `${tip + below - tops[0]}px`;
+      line.style.height = `${tops[from] + gapAfter(from) * progress + below}px`;
       line.style.setProperty("--fade", `${below}px`);
     },
-    [dateStarts, items.length, lastIndex, layout, stackHeight],
+    [dateGroups, lastIndex],
   );
 
-  /** For each card, the page scroll position that focuses it. */
+  /** For each card, the page scroll position that brings it to the focus spot. */
   const scrollStops = useCallback(() => {
-    const listTop = window.scrollY + (stackRef.current?.getBoundingClientRect().top ?? 0);
     const pageEnd = document.documentElement.scrollHeight - window.innerHeight;
-
-    return items.map((_, index) => {
-      const top = placedTops(items.length, index, layout, stackHeight)[index];
+    return getCards().map((card, index) => {
+      const top = window.scrollY + card.getBoundingClientRect().top;
       // The page can end before the last cards reach that spot.
-      const latest = pageEnd - (lastIndex - index) * MIN_SCROLL_STEP;
-      return Math.min(listTop + top - FOCUS_OFFSET, latest);
+      return Math.min(top - FOCUS_OFFSET, pageEnd - (lastIndex - index) * MIN_SCROLL_STEP);
     });
-  }, [items, lastIndex, layout, stackHeight]);
+  }, [lastIndex]);
 
-  // Focus glides between cards along with the scroll, so nothing drifts
-  // backward, then settles on the nearest card once scrolling pauses.
   const followScroll = useCallback(() => {
-    const stops = scrollStops();
-    const next = stops.findIndex((stop) => stop > window.scrollY);
-    let position = next === -1 ? lastIndex : 0;
-    if (next > 0) {
-      position = next - 1 + (window.scrollY - stops[next - 1]) / (stops[next] - stops[next - 1]);
-    }
+    const distances = scrollStops().map((stop) => Math.abs(stop - window.scrollY));
+    const nearest = distances.indexOf(Math.min(...distances));
+    if (reduceMotion) focus.jump(nearest);
+    else focus.set(nearest);
+  }, [focus, reduceMotion, scrollStops]);
 
-    window.clearTimeout(settleTimer.current);
-    if (reduceMotion) {
-      focus.jump(Math.round(position));
-      return;
-    }
-    focus.set(position);
-    settleTimer.current = window.setTimeout(() => focus.set(Math.round(position)), SETTLE_DELAY);
-  }, [focus, lastIndex, reduceMotion, scrollStops]);
-
-  useLayoutEffect(() => place(focus.get()), [focus, place]);
-  useEffect(() => {
-    followScroll();
-    return () => window.clearTimeout(settleTimer.current);
-  }, [followScroll]);
-  useMotionValueEvent(focus, "change", place);
+  useLayoutEffect(() => {
+    const repaint = () => paint(focus.get());
+    repaint();
+    // Captions rewrap when the screen or font changes, which moves the cards.
+    const observer = new ResizeObserver(repaint);
+    if (listRef.current) observer.observe(listRef.current);
+    return () => observer.disconnect();
+  }, [focus, paint]);
+  useEffect(followScroll, [followScroll]);
+  useMotionValueEvent(focus, "change", paint);
   useMotionValueEvent(scrollY, "change", followScroll);
 
   const scrollToCard = (index: number) => {
@@ -200,45 +112,54 @@ export default function LoreTimeline({ items }: { items: LoreCardData[] }) {
   };
 
   return (
-    <ol ref={stackRef} className="relative isolate w-full" style={{ height: stackHeight + captionSpace }}>
+    <ol
+      ref={listRef}
+      className="relative isolate w-full [--dot-top:calc(var(--image-height)/2-12px)] [--image-height:137px] md:[--image-height:154px]"
+    >
       {/* Runs from the first dot to just past the focused one */}
       <span
         ref={lineRef}
         aria-hidden
-        className="absolute left-[2.5px] w-0.5 bg-[linear-gradient(to_top,transparent,var(--color-zinc-100)_var(--fade))] md:left-[90.5px]"
-        style={{ top: layout.imageHeight / 2 }}
+        className="absolute left-[2.5px] top-[calc(var(--image-height)/2)] w-0.5 bg-[linear-gradient(to_top,transparent,var(--color-zinc-100)_var(--fade))] md:left-[90.5px]"
       />
-      {dateStarts.map((start) => (
-        <div key={items[start].id} data-date aria-hidden className="pointer-events-none absolute left-0 z-50">
-          {/* The bottom padding keeps space between a stuck date and the next */}
-          <div className="sticky top-8 pb-4">
-            <div className="flex items-center" style={{ height: DATE_HEIGHT }}>
-              <span className="absolute left-0 hidden whitespace-nowrap font-['Michelle',sans-serif] text-base tracking-[0.005em] text-zinc-400 opacity-[calc(0.5+0.5*var(--focus))] md:block">
-                {items[start].date}
-              </span>
-              <span className="size-[7px] rounded-full bg-zinc-200 ring-4 ring-white md:ml-[88px]" />
+      {dateGroups.map((group) => (
+        <li key={group[0].item.id} className="group/date relative">
+          {/* Reaches down to the next date's dot */}
+          <div
+            aria-hidden
+            className="pointer-events-none absolute left-0 top-[var(--dot-top)] z-10 h-full group-last/date:bottom-0 group-last/date:h-auto"
+          >
+            {/* The bottom padding keeps space between a stuck date and the next */}
+            <div className="sticky top-8 pb-4">
+              <div className="flex h-6 items-center">
+                <span data-date className="absolute left-0 hidden whitespace-nowrap font-['Michelle',sans-serif] text-base tracking-[0.005em] text-zinc-400 md:block">
+                  {group[0].item.date}
+                </span>
+                <span className="size-[7px] rounded-full bg-zinc-200 ring-4 ring-white md:ml-[88px]" />
+              </div>
             </div>
           </div>
-        </div>
-      ))}
-      {items.map((item, index) => (
-        <li
-          key={item.id}
-          className="pointer-events-none absolute inset-x-0 top-0 pl-6 min-[22.5rem]:pl-10 will-change-transform md:pl-[124px]"
-          onClickCapture={(event) => {
-            // Only the focused card opens its link; clicking another brings it
-            // to the top. Keyboard clicks (detail 0) always open the link.
-            if (event.detail === 0 || index === Math.round(focus.get())) return;
-            event.preventDefault();
-            event.stopPropagation();
-            scrollToCard(index);
-          }}
-          onFocus={(event) => {
-            // Clicks focus links too; only keyboard focus should move the stack.
-            if (event.target.matches(":focus-visible")) scrollToCard(index);
-          }}
-        >
-          <LoreCard data={item} />
+          {group.map(({ item, index }) => (
+            <div
+              key={item.id}
+              data-card
+              className="pointer-events-none pb-10 pl-6 min-[22.5rem]:pl-10 md:pb-7 md:pl-[124px] md:group-last/date:last:pb-0"
+              onClickCapture={(event) => {
+                // Only the focused card opens its link; clicking another brings it
+                // to the top. Keyboard clicks (detail 0) always open the link.
+                if (event.detail === 0 || index === Math.round(focus.get())) return;
+                event.preventDefault();
+                event.stopPropagation();
+                scrollToCard(index);
+              }}
+              onFocus={(event) => {
+                // Clicks focus links too; only keyboard focus should scroll.
+                if (event.target.matches(":focus-visible")) scrollToCard(index);
+              }}
+            >
+              <LoreCard data={item} />
+            </div>
+          ))}
         </li>
       ))}
     </ol>
