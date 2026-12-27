@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
+import { flushSync } from "react-dom";
 import { useLocation, useNavigate, useSearchParams } from "@/lib/navigation";
 import {
   pushPathPreservingSearch,
@@ -286,8 +287,18 @@ export default function LibraryPage({
   }, [activeFilter, isLoading, filterOptions, location.pathname, searchParams]);
 
   const shelfBooks = booksForShelf(books, activeFilter);
-  const topBooks = shelfBooks.filter((book) => book.isYearFavorite && book.year === activeFilter);
-  const filteredBooks = showTopOnly ? topBooks : shelfBooks;
+  const hasTopPicks = shelfBooks.some((book) => book.isYearFavorite && book.year === activeFilter);
+
+  // Glide the picks into place and fade the rest, where the browser supports it.
+  const toggleTopOnly = () => {
+    const toggle = () => setShowTopOnly(!showTopOnly);
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (!document.startViewTransition || reduceMotion) {
+      toggle();
+      return;
+    }
+    document.startViewTransition(() => flushSync(toggle));
+  };
 
   // Backward compatibility for old ?book=<id> links: resolve and redirect to slug path
   useEffect(() => {
@@ -431,12 +442,12 @@ export default function LibraryPage({
                   setShowTopOnly(false);
                 }}
               />
-            {topBooks.length > 0 && (
+            {hasTopPicks && (
               <button
                 type="button"
                 aria-pressed={showTopOnly}
                 aria-label={`Top picks of ${activeFilter}`}
-                onClick={() => setShowTopOnly(!showTopOnly)}
+                onClick={toggleTopOnly}
                 className={`cursor-pointer whitespace-nowrap px-3 py-1.5 font-['Michelle',sans-serif] text-base font-medium tracking-[0.01em] transition-colors duration-200 ${showTopOnly ? "text-zinc-900" : "text-zinc-400 hover:text-zinc-600"}`}
               >
                 top picks ★
@@ -479,7 +490,7 @@ export default function LibraryPage({
                 <p className="font-['SF_Pro:Regular',sans-serif] text-base text-[rgba(0,0,0,0.4)]">Loading books...</p>
               </div>
             </div>
-          ) : filteredBooks.length === 0 ? (
+          ) : shelfBooks.length === 0 ? (
             <div className="flex items-center justify-center min-h-[300px]">
               <p className="font-['SF_Pro:Regular',sans-serif] text-lg text-[rgba(0,0,0,0.4)]">
                 No books on this shelf yet.
@@ -487,10 +498,10 @@ export default function LibraryPage({
             </div>
           ) : (
             <div 
-              className="library-book-grid grid grid-cols-4 gap-x-8 gap-y-2 md:grid-cols-[repeat(4,auto)] md:gap-x-0 md:gap-y-8 md:justify-between lg:grid-cols-[repeat(5,auto)] xl:grid-cols-[repeat(6,auto)] w-full"
+              className="library-book-grid grid grid-cols-4 gap-x-8 gap-y-2 md:grid-cols-[repeat(4,148px)] md:gap-x-0 md:gap-y-8 md:justify-between lg:grid-cols-[repeat(5,160px)] xl:grid-cols-[repeat(6,160px)] w-full"
             >
-              {filteredBooks.map((book) => (
-                <BookCard key={book.id} book={book} onClick={() => {
+              {shelfBooks.map((book) => (
+                <BookCard key={book.id} book={book} hidden={showTopOnly && !book.isYearFavorite} onClick={() => {
                   if (posthogEnabled) {
                     posthog.capture("book_viewed", {
                       book_title: book.title,
