@@ -108,8 +108,8 @@ export const shelfItem = defineType({
     }),
     defineField({
       name: 'isYearFavorite',
-      title: 'Top of the Year',
-      description: 'Include in the "top" filter on its year shelf on the Library page (does not add it to "favorites")',
+      title: 'Top Pick of the Year',
+      description: 'Include in the "top picks" filter on its year shelf on the Library page (does not add it to "favorites")',
       type: 'boolean',
       initialValue: false,
       hidden: ({document}) => document?.mediaType !== 'book',

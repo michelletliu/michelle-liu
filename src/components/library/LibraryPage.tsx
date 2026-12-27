@@ -435,13 +435,11 @@ export default function LibraryPage({
               <button
                 type="button"
                 aria-pressed={showTopOnly}
-                aria-label={`Top books of ${activeFilter}`}
+                aria-label={`Top picks of ${activeFilter}`}
                 onClick={() => setShowTopOnly(!showTopOnly)}
-                className={`filter-dropdown-trigger transition-opacity duration-200 ${showTopOnly ? "" : "opacity-50 hover:opacity-100"}`}
+                className={`cursor-pointer whitespace-nowrap rounded-full px-3 py-1.5 font-['Michelle',sans-serif] text-base font-medium tracking-[0.01em] transition-colors duration-200 hover:bg-zinc-500/10 ${showTopOnly ? "text-zinc-900" : "text-zinc-500"}`}
               >
-                <span className="filter-dropdown-trigger-label">
-                  top<span className="filter-dropdown-trigger-count"> {topBooks.length}</span>
-                </span>
+                top picks<span className="text-zinc-400"> {topBooks.length}</span>
               </button>
             )}
             </div>
