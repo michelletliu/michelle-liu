@@ -437,9 +437,9 @@ export default function LibraryPage({
                 aria-pressed={showTopOnly}
                 aria-label={`Top picks of ${activeFilter}`}
                 onClick={() => setShowTopOnly(!showTopOnly)}
-                className={`cursor-pointer whitespace-nowrap px-3 py-1.5 font-['Michelle',sans-serif] text-base font-medium tracking-[0.01em] transition-colors duration-200 ${showTopOnly ? "text-zinc-900" : "text-zinc-500"}`}
+                className={`cursor-pointer whitespace-nowrap px-3 py-1.5 font-['Michelle',sans-serif] text-base font-medium tracking-[0.01em] transition-colors duration-200 ${showTopOnly ? "text-zinc-900" : "text-zinc-400 hover:text-zinc-600"}`}
               >
-                ★ top picks
+                top picks ★
               </button>
             )}
             </div>
