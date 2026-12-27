@@ -287,7 +287,7 @@ export default function LibraryPage({
   }, [activeFilter, isLoading, filterOptions, location.pathname, searchParams]);
 
   const shelfBooks = booksForShelf(books, activeFilter);
-  const hasTopPicks = shelfBooks.some((book) => book.isYearFavorite && book.year === activeFilter);
+  const hasTopPicks = activeFilter !== "favorites" && shelfBooks.some((book) => book.isYearFavorite);
 
   // Glide the picks into place and fade the rest, where the browser supports it.
   const toggleTopOnly = () => {
@@ -430,6 +430,7 @@ export default function LibraryPage({
             <p className="font-['SF_Pro:Regular',sans-serif] font-normal leading-normal relative shrink-0 text-3xl text-zinc-900" style={{ fontVariationSettings: "'wdth' 100" }}>
               library
             </p>
+            <div className="flex items-center gap-2">
             <FilterDropdown
                 options={filterOptions}
                 activeValue={activeFilter}
@@ -441,9 +442,20 @@ export default function LibraryPage({
                   setShowTopOnly(false);
                 }}
               />
+            {hasTopPicks && (
+              <button
+                type="button"
+                aria-pressed={showTopOnly}
+                aria-label="Top picks"
+                onClick={toggleTopOnly}
+                className={`cursor-pointer whitespace-nowrap px-3 py-1.5 font-['Michelle',sans-serif] text-base font-medium tracking-[0.01em] transition-colors duration-200 ${showTopOnly ? "text-zinc-900" : "text-zinc-400 hover:text-zinc-600"}`}
+              >
+                top picks ★
+              </button>
+            )}
+            </div>
           </div>
           
-          <div className="flex flex-col items-end justify-between self-stretch">
           {/* Plus button and modal container */}
           <div className="relative">
             <button 
@@ -462,18 +474,6 @@ export default function LibraryPage({
             {/* Add Book Modal - positioned relative to plus button */}
             {showAddBookModal && (
               <AddBookModal onClose={() => setShowAddBookModal(false)} onAddBook={handleAddBook} />
-            )}
-          </div>
-            {hasTopPicks && (
-              <button
-                type="button"
-                aria-pressed={showTopOnly}
-                aria-label={`Top picks of ${activeFilter}`}
-                onClick={toggleTopOnly}
-                className={`cursor-pointer whitespace-nowrap py-1.5 font-['Michelle',sans-serif] text-base font-medium tracking-[0.01em] transition-colors duration-200 ${showTopOnly ? "text-zinc-900" : "text-zinc-400 hover:text-zinc-600"}`}
-              >
-                top picks ★
-              </button>
             )}
           </div>
         </div>
