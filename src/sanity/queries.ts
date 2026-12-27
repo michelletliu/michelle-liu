@@ -367,6 +367,7 @@ export const SHELF_BOOKS_QUERY = `
     rating,
     year,
     isLibraryFavorite,
+    isYearFavorite,
     goodreadsUrl,
     review,
     dateRead,

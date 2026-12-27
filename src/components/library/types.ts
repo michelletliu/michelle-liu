@@ -8,6 +8,7 @@ export interface Book {
   rating: number;
   year?: string;
   isFavorite?: boolean;
+  isYearFavorite?: boolean;
   goodreadsUrl?: string;
   review?: string;
   dateRead?: string;
@@ -40,6 +41,7 @@ export interface ShelfBookData {
   rating?: number;
   year?: string;
   isLibraryFavorite?: boolean;
+  isYearFavorite?: boolean;
   goodreadsUrl?: string;
   review?: string;
   dateRead?: string;

@@ -4,13 +4,17 @@ import ShimmerImage from "../shared/ShimmerImage";
 
 interface BookCardProps {
   book: Book;
+  /** Filtered out, but kept mounted so its cover stays loaded */
+  hidden?: boolean;
   onClick: () => void;
 }
 
-export function BookCard({ book, onClick }: BookCardProps) {
+export function BookCard({ book, hidden, onClick }: BookCardProps) {
   return (
     <button
       onClick={onClick}
+      hidden={hidden}
+      style={{ viewTransitionName: `book-${book.id.replace(/\./g, "_")}` }}
       className="relative flex flex-col items-center w-full md:w-[148px] lg:w-[160px] aspect-[1/2] md:h-[320px] lg:h-[350px] group overflow-visible cursor-pointer"
     >
       {/* Book cover - default state */}

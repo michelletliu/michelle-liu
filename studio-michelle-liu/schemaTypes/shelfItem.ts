@@ -107,6 +107,14 @@ export const shelfItem = defineType({
       hidden: ({document}) => document?.mediaType !== 'book',
     }),
     defineField({
+      name: 'isYearFavorite',
+      title: 'Top Pick of the Year',
+      description: 'Include in the "top picks" filter on its year shelf on the Library page (does not add it to "favorites")',
+      type: 'boolean',
+      initialValue: false,
+      hidden: ({document}) => document?.mediaType !== 'book',
+    }),
+    defineField({
       name: 'goodreadsUrl',
       title: 'Goodreads URL',
       description: 'Full Goodreads book URL (e.g., "https://www.goodreads.com/book/show/...")',
