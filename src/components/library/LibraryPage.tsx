@@ -400,7 +400,10 @@ export default function LibraryPage({
         }} />
 
         {/* Info Button - scrolls with content */}
-        <InfoButton project={projectInfo} />
+        <InfoButton
+          project={projectInfo}
+          className="fixed top-8 right-6 z-50 flex h-8 items-center md:right-16 md:h-11"
+        />
 
         {/* Logo */}
         <div className="absolute top-0 left-0 pt-8 px-6 md:px-16 z-20">
@@ -419,7 +422,7 @@ export default function LibraryPage({
         </div>
 
         {/* Header */}
-        <div className="pt-8 px-8 md:px-16 relative z-10">
+        <div className="pt-8 px-6 md:px-16 relative z-10">
           <div className="flex flex-col gap-10 md:gap-12 items-start pb-5 md:pb-6">
             {/* Logo spacer - matches the logo size */}
             <div className="size-8 md:size-[44px] shrink-0" />
@@ -481,7 +484,7 @@ export default function LibraryPage({
       </div>
 
       {/* Bookshelf Grid */}
-      <div className={`px-8 md:px-16 pb-[60px] md:pb-[100px] ${isPopupMode ? 'pt-3 md:pt-4' : 'pt-6 md:pt-8'}`}>
+      <div className={`px-6 md:px-16 pb-[60px] md:pb-[100px] ${isPopupMode ? 'pt-3 md:pt-4' : 'pt-6 md:pt-8'}`}>
         <div>
           {isLoading ? (
             <div className="flex items-center justify-center min-h-[300px]">
