@@ -128,7 +128,7 @@ export default function LibraryPage({
   const [activeFilter, setActiveFilter] = useState<string>(() =>
     initialShelf(searchParams.get("shelf")),
   );
-  const [showTopOnly, setShowTopOnly] = useState(false);
+  const [topOnlyRequested, setTopOnlyRequested] = useState(() => searchParams.get("top") === "1");
   const [showAddBookModal, setShowAddBookModal] = useState(false);
   const [isExiting, setIsExiting] = useState(false);
   const [isEntering, setIsEntering] = useState(true);
@@ -236,7 +236,12 @@ export default function LibraryPage({
     fetchBooks();
   }, []);
 
-  // Sync the active filter with the URL (?shelf=). On first load, adopt a valid
+  const shelfBooks = booksForShelf(books, activeFilter);
+  const hasTopPicks = activeFilter !== "favorites" && shelfBooks.some((book) => book.isYearFavorite);
+  // Ignore ?top=1 on shelves with no picks, so they never look empty.
+  const showTopOnly = topOnlyRequested && hasTopPicks;
+
+  // Sync the active filter with the URL (?shelf=, plus ?top=1 for top picks). On first load, adopt a valid
   // ?shelf= value from the URL; afterwards, keep the URL in sync with the active
   // filter. Query writes use the live address-bar path so a shallow book-open
   // isn't clobbered by a stale usePathname(), and History API so restoring
@@ -269,29 +274,25 @@ export default function LibraryPage({
       }
     }
 
-    const current =
-      typeof window !== "undefined"
-        ? new URLSearchParams(window.location.search).get("shelf")
-        : searchParams.get("shelf");
-    const desired = activeFilter === "favorites" ? null : activeFilter;
-    if ((current ?? null) === (desired ?? null)) return;
-
     const next = new URLSearchParams(
       typeof window !== "undefined" ? window.location.search : searchParams.toString(),
     );
+    const desired = activeFilter === "favorites" ? null : activeFilter;
+    const desiredTop = showTopOnly ? "1" : null;
+    if (next.get("shelf") === desired && next.get("top") === desiredTop) return;
+
     if (desired) next.set("shelf", desired);
     else next.delete("shelf");
+    if (desiredTop) next.set("top", desiredTop);
+    else next.delete("top");
     const qs = next.toString();
     const url = qs ? `${livePath}?${qs}` : livePath;
     window.history.replaceState(null, "", url);
-  }, [activeFilter, isLoading, filterOptions, location.pathname, searchParams]);
-
-  const shelfBooks = booksForShelf(books, activeFilter);
-  const hasTopPicks = activeFilter !== "favorites" && shelfBooks.some((book) => book.isYearFavorite);
+  }, [activeFilter, showTopOnly, isLoading, filterOptions, location.pathname, searchParams]);
 
   // Glide the picks into place and fade the rest, where the browser supports it.
   const toggleTopOnly = () => {
-    const toggle = () => setShowTopOnly(!showTopOnly);
+    const toggle = () => setTopOnlyRequested(!showTopOnly);
     const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (!document.startViewTransition || reduceMotion) {
       toggle();
@@ -439,7 +440,7 @@ export default function LibraryPage({
                     posthog.capture("book_filter_changed", { filter: value });
                   }
                   setActiveFilter(value);
-                  setShowTopOnly(false);
+                  setTopOnlyRequested(false);
                 }}
               />
             {hasTopPicks && (
