@@ -22,7 +22,7 @@ export function libraryMetadata(path: string, shelfParam?: string | string[]): M
     description = "Every book on Michelle Liu's shelves.";
   }
 
-  const image = { url: `/api/library-og${query}`, width: 1200, height: 630, alt: title };
+  const image = { url: "/og-image.jpg?v=6", width: 1200, height: 628, alt: title };
 
   return {
     title,
