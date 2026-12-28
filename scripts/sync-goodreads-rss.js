@@ -8,11 +8,15 @@
  *   book id when available, otherwise cleaned title + author disambiguation).
  * - Backfills ONLY missing metadata (rating, dateRead, review, goodreadsUrl, cover)
  *   on existing books, so it never clobbers values curated by hand in Studio.
+ * - Copies over reviews reworded, and favorites added, on Goodreads since the
+ *   last sync. What Goodreads said last time is kept in the SYNC_STATE_ID doc, so
+ *   edits made only in Studio stay put until that same review changes on
+ *   Goodreads. Clearing a review or removing a favorite there changes nothing.
  * - When several Sanity books share a title, author must uniquely match;
  *   otherwise the feed item is skipped — never patched onto matches[0] or
  *   created as a duplicate. Draft+published pairs collapse to one match.
  *
- * Dry-run when SANITY_TOKEN is not set: prints what it would do and writes a
+ * Dry-run when DRY_RUN=true or SANITY_TOKEN is not set: prints what it would do and writes a
  * scripts/goodreads-sync-preview.json for review.
  *
  * Env:
@@ -31,6 +35,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const { createHash } = require('crypto');
 const { createClient } = require('@sanity/client');
 
 const USER_ID = process.env.GOODREADS_USER_ID || '126741914';
@@ -42,6 +47,12 @@ const FEED_BASE = `https://www.goodreads.com/review/list_rss/${USER_ID}?shelf=${
 function feedUrl(page) {
   return `${FEED_BASE}&page=${page}`;
 }
+
+// The dot keeps this document out of public (tokenless) queries.
+const SYNC_STATE_ID = 'goodreads.syncState';
+// More rewordings than this in one run means the export or our cleanup changed,
+// not the reviews, so nothing is overwritten.
+const MAX_REWORDED_REVIEWS = 10;
 
 const client = createClient({
   projectId: 'am3v0x1c',
@@ -601,10 +612,38 @@ async function fetchAllFeedBooks() {
   return all;
 }
 
+/** What Goodreads says about a book now, to compare against on the next sync. */
+function goodreadsSnapshot(item) {
+  return {
+    _key: item.bookId,
+    reviewHash: item.review
+      ? createHash('sha256').update(item.review.replace(/\s+/g, '')).digest('hex')
+      : null,
+    isFavorite: item.isFavorite,
+  };
+}
+
+/**
+ * Fields to copy over because they changed on Goodreads since the last sync.
+ * With no earlier snapshot there is nothing to compare, so nothing is copied.
+ */
+function goodreadsEdits(previous, item) {
+  if (!previous) return {};
+  const current = goodreadsSnapshot(item);
+  const set = {};
+  if (current.reviewHash && previous.reviewHash && current.reviewHash !== previous.reviewHash) {
+    set.review = item.review;
+  }
+  if (current.isFavorite && !previous.isFavorite) set.isLibraryFavorite = true;
+  return set;
+}
+
 async function main() {
   console.log(`Goodreads sync - feed: ${FEED_BASE} (paginated)\n`);
 
   let feedBooks;
+  // An old export would look like edits being undone, so it may only fill in blanks.
+  let isStale = false;
   try {
     feedBooks = await fetchAllFeedBooks();
     console.log(`Parsed ${feedBooks.length} books from the "${SHELF}" RSS feed\n`);
@@ -624,6 +663,7 @@ async function main() {
           // Still sync the last export, but flag the run: new reads won't show up.
           console.error(`::error::Could not refresh the Goodreads export (${exportErr.message}); syncing the last one.`);
           process.exitCode = 1;
+          isStale = true;
         }
         const csvText = await fetchGoodreadsCsv(cookie);
         feedBooks = parseCsvExport(csvText);
@@ -649,6 +689,7 @@ async function main() {
           'Set or refresh the GOODREADS_COOKIE secret.'
       );
       process.exitCode = 1;
+      isStale = true;
       const csvText = fs.readFileSync(path.resolve(csvPath), 'utf8');
       feedBooks = parseCsvExport(csvText);
       console.log(`Parsed ${feedBooks.length} books from committed CSV export\n`);
@@ -676,6 +717,23 @@ async function main() {
     if (!byTitle.has(key)) byTitle.set(key, []);
     byTitle.get(key).push(book);
   }
+
+  const syncState = await client.getDocument(SYNC_STATE_ID);
+  const snapshots = new Map((syncState?.books || []).map((book) => [book._key, book]));
+  const editsByBookId = new Map();
+  if (!isStale) {
+    for (const item of feedBooks) {
+      if (!item.bookId) continue;
+      editsByBookId.set(item.bookId, goodreadsEdits(snapshots.get(item.bookId), item));
+      snapshots.set(item.bookId, goodreadsSnapshot(item));
+    }
+    const reworded = [...editsByBookId.values()].filter((edits) => edits.review);
+    if (reworded.length > MAX_REWORDED_REVIEWS) {
+      console.warn(`::warning::${reworded.length} reviews changed at once; leaving them all as they are.`);
+      for (const edits of reworded) delete edits.review;
+    }
+  }
+  const books = [...snapshots.values()];
 
   const creates = [];
   const patches = [];
@@ -719,6 +777,8 @@ async function main() {
         const cover = item.cover || (await lookupCover(item));
         if (cover) set.externalCoverUrl = cover;
       }
+      // Only on an exact Goodreads id: a title match could be another edition.
+      if (idMatch) Object.assign(set, editsByBookId.get(item.bookId));
 
       if (Object.keys(set).length > 0) {
         patches.push({ _id: match._id, title: match.title, set });
@@ -747,7 +807,8 @@ async function main() {
   }
 
   console.log(`New books to create: ${creates.length}`);
-  console.log(`Existing books to backfill: ${patches.length}\n`);
+  console.log(`Existing books to update: ${patches.length}`);
+  console.log(`Books remembered for next time: ${books.length}\n`);
 
   if (creates.length > 0) {
     console.log('New books:');
@@ -757,9 +818,14 @@ async function main() {
     console.log('');
   }
   if (patches.length > 0) {
-    console.log('Backfills:');
+    console.log('Updates:');
     patches.forEach((p) => console.log(`  - "${p.title}" -> ${Object.keys(p.set).join(', ')}`));
     console.log('');
+  }
+
+  if (process.env.DRY_RUN === 'true') {
+    console.log('DRY RUN, no changes written.');
+    return;
   }
 
   if (!process.env.SANITY_TOKEN) {
@@ -772,7 +838,7 @@ async function main() {
     return;
   }
 
-  if (creates.length === 0 && patches.length === 0) {
+  if (creates.length === 0 && patches.length === 0 && isStale) {
     console.log('Nothing to sync - already up to date.');
     return;
   }
@@ -780,6 +846,9 @@ async function main() {
   const tx = client.transaction();
   for (const doc of creates) tx.createIfNotExists(doc);
   for (const p of patches) tx.patch(p._id, { set: p.set });
+  if (!isStale) {
+    tx.createOrReplace({ _id: SYNC_STATE_ID, _type: 'goodreadsSyncState', books });
+  }
 
   console.log('Committing to Sanity...');
   const result = await tx.commit();
@@ -799,6 +868,8 @@ module.exports = {
   matchKey,
   authorsMatch,
   findExistingMatch,
+  goodreadsEdits,
+  goodreadsSnapshot,
   collapseMatches,
   publishedId,
   cleanTitle,

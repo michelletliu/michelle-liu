@@ -4,7 +4,12 @@ on:
   schedule:
     # Daily at 13:00 UTC (~6am PT)
     - cron: "0 13 * * *"
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Show what would change without writing to Sanity
+        type: boolean
+        default: false
 
 concurrency:
   group: sync-goodreads
@@ -30,6 +35,7 @@ jobs:
       - name: Sync read shelf into Sanity
         env:
           SANITY_TOKEN: ${{ secrets.SANITY_TOKEN }}
+          DRY_RUN: ${{ inputs.dry_run || false }}
           GOODREADS_USER_ID: "126741914"
           GOODREADS_SHELF: read
           # Live CSV download (preferred fallback when RSS is unavailable).
@@ -43,7 +49,7 @@ jobs:
       - name: Backfill reading start dates
         # Runs even when the sync step flags a stale export, so new books still
         # pick up the "Dates Read" range from scripts/goodreads-reading-dates.json.
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && !inputs.dry_run }}
         env:
           SANITY_TOKEN: ${{ secrets.SANITY_TOKEN }}
         run: node scripts/backfill-reading-dates.js
