@@ -14,7 +14,7 @@ import { BookDetailModal } from "./BookDetailModal";
 import { AddBookModal } from "./AddBookModal";
 import { PlusIcon } from "./icons";
 import type { Book, ShelfBookData } from "./types";
-import { booksForShelf, initialShelf } from "./sortBooks";
+import { booksForShelf, formatShelfParam, parseShelfParam } from "./sortBooks";
 import imgLogo from '../../assets/logo.png';
 import InfoButton from '../shared/InfoButton';
 import { useExperimentProject } from '../../hooks/useExperimentProject';
@@ -125,10 +125,13 @@ export default function LibraryPage({
   const projectInfo = useExperimentProject('library', DEFAULT_LIBRARY_PROJECT);
   const [books, setBooks] = useState<Book[]>([]);
   const [filterOptions, setFilterOptions] = useState<FilterDropdownOption[]>([{ value: 'favorites', label: 'favorites' }]);
-  const [activeFilter, setActiveFilter] = useState<string>(() =>
-    initialShelf(searchParams.get("shelf")),
+  const [activeFilter, setActiveFilter] = useState<string>(
+    () => parseShelfParam(searchParams.get("shelf")).shelf,
   );
-  const [topOnlyRequested, setTopOnlyRequested] = useState(() => searchParams.get("top") === "1");
+  const [topOnlyRequested, setTopOnlyRequested] = useState(
+    // ?top=1 is the older form of this link.
+    () => parseShelfParam(searchParams.get("shelf")).topOnly || searchParams.get("top") === "1",
+  );
   const [showAddBookModal, setShowAddBookModal] = useState(false);
   const [isExiting, setIsExiting] = useState(false);
   const [isEntering, setIsEntering] = useState(true);
@@ -238,10 +241,10 @@ export default function LibraryPage({
 
   const shelfBooks = booksForShelf(books, activeFilter);
   const hasTopPicks = activeFilter !== "favorites" && shelfBooks.some((book) => book.isYearFavorite);
-  // Ignore ?top=1 on shelves with no picks, so they never look empty.
+  // Ignore a top picks link on shelves with no picks, so they never look empty.
   const showTopOnly = topOnlyRequested && hasTopPicks;
 
-  // Sync the active filter with the URL (?shelf=, plus ?top=1 for top picks). On first load, adopt a valid
+  // Sync the active filter with the URL (?shelf=). On first load, adopt a valid
   // ?shelf= value from the URL; afterwards, keep the URL in sync with the active
   // filter. Query writes use the live address-bar path so a shallow book-open
   // isn't clobbered by a stale usePathname(), and History API so restoring
@@ -260,16 +263,14 @@ export default function LibraryPage({
     if (!didInitFilterRef.current) {
       if (isLoading) return;
       didInitFilterRef.current = true;
-      const shelf =
+      const { shelf } = parseShelfParam(
         (typeof window !== "undefined"
           ? new URLSearchParams(window.location.search).get("shelf")
-          : null) ?? searchParams.get("shelf");
-      if (shelf && filterOptions.some((option) => option.value === shelf)) {
-        setActiveFilter(shelf);
-        return;
-      }
-      if (!filterOptions.some((option) => option.value === activeFilter)) {
-        setActiveFilter("favorites");
+          : null) ?? searchParams.get("shelf"),
+      );
+      const linkedShelf = filterOptions.some((option) => option.value === shelf) ? shelf : "favorites";
+      if (linkedShelf !== activeFilter) {
+        setActiveFilter(linkedShelf);
         return;
       }
     }
@@ -277,14 +278,12 @@ export default function LibraryPage({
     const next = new URLSearchParams(
       typeof window !== "undefined" ? window.location.search : searchParams.toString(),
     );
-    const desired = activeFilter === "favorites" ? null : activeFilter;
-    const desiredTop = showTopOnly ? "1" : null;
-    if (next.get("shelf") === desired && next.get("top") === desiredTop) return;
+    const desired = formatShelfParam(activeFilter, showTopOnly);
+    if (next.get("shelf") === desired && !next.has("top")) return;
 
     if (desired) next.set("shelf", desired);
     else next.delete("shelf");
-    if (desiredTop) next.set("top", desiredTop);
-    else next.delete("top");
+    next.delete("top");
     const qs = next.toString();
     const url = qs ? `${livePath}?${qs}` : livePath;
     window.history.replaceState(null, "", url);

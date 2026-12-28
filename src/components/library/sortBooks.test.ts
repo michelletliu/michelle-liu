@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { Book } from "./types.ts";
-import { booksForShelf, initialShelf } from "./sortBooks.ts";
+import { booksForShelf, formatShelfParam, parseShelfParam } from "./sortBooks.ts";
 
 const book = (
   id: string,
@@ -58,15 +58,24 @@ describe("booksForShelf", () => {
   });
 });
 
-describe("initialShelf", () => {
-  it("uses the linked shelf before books load", () => {
-    assert.equal(initialShelf("2026"), "2026");
-    assert.equal(initialShelf("all"), "all");
+describe("shelf URL param", () => {
+  it("round-trips shelves with and without top picks", () => {
+    const cases = [
+      ["2026", "2026", false],
+      ["all", "all", false],
+      ["2026-top-picks", "2026", true],
+      ["top-picks", "all", true],
+    ] as const;
+    for (const [param, shelf, topOnly] of cases) {
+      assert.deepEqual(parseShelfParam(param), { shelf, topOnly });
+      assert.equal(formatShelfParam(shelf, topOnly), param);
+    }
   });
 
-  it("falls back to favorites for missing or implausible values", () => {
-    assert.equal(initialShelf(null), "favorites");
-    assert.equal(initialShelf(""), "favorites");
-    assert.equal(initialShelf("nope"), "favorites");
+  it("falls back to favorites, which stays out of the URL", () => {
+    for (const param of [null, "", "nope", "nope-top-picks"]) {
+      assert.deepEqual(parseShelfParam(param), { shelf: "favorites", topOnly: false });
+    }
+    assert.equal(formatShelfParam("favorites", false), null);
   });
 });

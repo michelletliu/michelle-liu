@@ -1,8 +1,21 @@
 import type { Book } from "./types";
 
-/** Shelf to show before the real options load; ignores implausible ?shelf= values. */
-export function initialShelf(param: string | null): string {
-  return param && /^(all|\d{4})$/.test(param) ? param : "favorites";
+/**
+ * Read ?shelf=: a year or "all", optionally narrowed to top picks
+ * ("2026-top-picks", or "top-picks" for all years). Anything else is favorites.
+ */
+export function parseShelfParam(param: string | null): { shelf: string; topOnly: boolean } {
+  const match = /^(?:(all|\d{4})|(?:(\d{4})-)?top-picks)$/.exec(param ?? "");
+  if (!match) return { shelf: "favorites", topOnly: false };
+  if (match[1]) return { shelf: match[1], topOnly: false };
+  return { shelf: match[2] ?? "all", topOnly: true };
+}
+
+/** Value for ?shelf=, or null for the default favorites shelf. */
+export function formatShelfParam(shelf: string, topOnly: boolean): string | null {
+  if (shelf === "favorites") return null;
+  if (!topOnly) return shelf;
+  return shelf === "all" ? "top-picks" : `${shelf}-top-picks`;
 }
 
 export function booksForShelf(books: Book[], shelf: string): Book[] {
