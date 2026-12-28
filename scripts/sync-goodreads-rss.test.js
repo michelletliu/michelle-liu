@@ -3,6 +3,8 @@ const test = require('node:test');
 
 const {
   findExistingMatch,
+  goodreadsEdits,
+  goodreadsSnapshot,
   authorsMatch,
   matchKey,
   collapseMatches,
@@ -224,4 +226,30 @@ test('parseOgImage reads the cover and ignores the nophoto placeholder', () => {
 test('parseCsrfToken reads the Rails csrf-token meta tag', () => {
   assert.equal(parseCsrfToken('<meta name="csrf-token" content="abc123" />'), 'abc123');
   assert.equal(parseCsrfToken('<html></html>'), null);
+});
+
+const syncedBook = { bookId: '1', review: 'It explores blue.', isFavorite: false };
+
+test('copies over a review reworded on Goodreads since the last sync', () => {
+  const edits = goodreadsEdits(goodreadsSnapshot(syncedBook), {
+    ...syncedBook,
+    review: 'It investigates blue.',
+  });
+  assert.deepEqual(edits, { review: 'It investigates blue.' });
+});
+
+test('copies over a favorite added on Goodreads since the last sync', () => {
+  const edits = goodreadsEdits(goodreadsSnapshot(syncedBook), { ...syncedBook, isFavorite: true });
+  assert.deepEqual(edits, { isLibraryFavorite: true });
+});
+
+test('copies nothing the first time a book is seen', () => {
+  assert.deepEqual(goodreadsEdits(undefined, { ...syncedBook, isFavorite: true }), {});
+});
+
+test('ignores unchanged books, spacing, cleared reviews, and removed favorites', () => {
+  const previous = goodreadsSnapshot({ ...syncedBook, isFavorite: true });
+  assert.deepEqual(goodreadsEdits(previous, { ...syncedBook, isFavorite: true }), {});
+  assert.deepEqual(goodreadsEdits(previous, { ...syncedBook, review: 'It  explores\nblue.' }), {});
+  assert.deepEqual(goodreadsEdits(previous, { ...syncedBook, review: null }), {});
 });
