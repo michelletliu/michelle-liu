@@ -270,6 +270,11 @@ export function BookDetailModal({ book, onClose, isPopupMode = false }: BookDeta
                       {book.year}
                     </span>
                   )}
+                  {book.isYearFavorite && (
+                    <span className="bg-zinc-100 px-2 py-0.5 rounded-lg font-medium font-['SF_Pro:Regular',sans-serif] text-sm text-zinc-500" style={{ fontVariationSettings: "'wdth' 100" }}>
+                      top pick
+                    </span>
+                  )}
                 </div>
               </div>
             )}
@@ -387,6 +392,11 @@ export function BookDetailModal({ book, onClose, isPopupMode = false }: BookDeta
                     {book.year && (
                       <span className="bg-zinc-100 px-2 py-0.5 rounded-lg font-medium font-['SF_Pro:Regular',sans-serif] text-sm text-zinc-500" style={{ fontVariationSettings: "'wdth' 100" }}>
                         {book.year}
+                      </span>
+                    )}
+                    {book.isYearFavorite && (
+                      <span className="bg-zinc-100 px-2 py-0.5 rounded-lg font-medium font-['SF_Pro:Regular',sans-serif] text-sm text-zinc-500" style={{ fontVariationSettings: "'wdth' 100" }}>
+                        top pick
                       </span>
                     )}
                   </div>
